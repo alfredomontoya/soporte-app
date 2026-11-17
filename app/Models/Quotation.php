@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\QuotationFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Quotation extends Model
+{
+    /** @use HasFactory<QuotationFactory> */
+    use HasFactory;
+
+    /** @var list<string> */
+    protected $fillable = [
+        'code',
+        'service_request_id',
+        'customer_id',
+        'version',
+        'status',
+        'currency',
+        'subtotal',
+        'discount_total',
+        'transport_total',
+        'home_visit_total',
+        'tax_total',
+        'total',
+        'valid_until',
+        'accepted_at',
+        'approved_by',
+        'notes',
+    ];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'subtotal' => 'decimal:2',
+            'discount_total' => 'decimal:2',
+            'transport_total' => 'decimal:2',
+            'home_visit_total' => 'decimal:2',
+            'tax_total' => 'decimal:2',
+            'total' => 'decimal:2',
+            'valid_until' => 'datetime',
+            'accepted_at' => 'datetime',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ];
+    }
+
+    /** @return BelongsTo<ServiceRequest, $this> */
+    public function request(): BelongsTo
+    {
+        return $this->belongsTo(ServiceRequest::class, 'service_request_id');
+    }
+
+    /** @return BelongsTo<Customer, $this> */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    /** @return HasMany<QuotationItem, $this> */
+    public function items(): HasMany
+    {
+        return $this->hasMany(QuotationItem::class);
+    }
+
+    /** @return HasMany<QuotationApproval, $this> */
+    public function approvals(): HasMany
+    {
+        return $this->hasMany(QuotationApproval::class);
+    }
+
+    /** @return HasMany<Payment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+}
