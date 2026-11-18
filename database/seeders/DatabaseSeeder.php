@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RolesAndPermissionsSeeder::class,
             CatalogSeeder::class,
+            PromotionSeeder::class,
         ]);
 
         // Demo accounts are deliberately local-only to avoid shipping known credentials.

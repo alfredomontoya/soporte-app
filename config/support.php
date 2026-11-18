@@ -26,6 +26,9 @@ return [
         'tax_rate' => env('TAX_RATE', 0),
         'discount_percent' => env('DISCOUNT_PERCENT', 0),
         'discount_fixed' => env('DISCOUNT_FIXED', 0),
+        // Global ceiling for every accumulated discount (promotions, coupons and manual).
+        'discount_max_percent' => env('DISCOUNT_MAX_PERCENT', 100),
+        'discount_max_amount' => env('DISCOUNT_MAX_AMOUNT', 0),
     ],
 
     /*

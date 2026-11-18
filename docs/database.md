@@ -36,11 +36,14 @@ Motor: MySQL 8.4 (`utf8mb4` / `utf8mb4_unicode_ci`). Base local: `soporte_app`. 
 
 | Tabla | Propósito |
 | --- | --- |
-| `promotions` | Descuento por porcentaje o monto fijo, vigencia, usos y acumulabilidad. |
+| `promotions` | Descuento por porcentaje o monto fijo, alcance (`all`, `service`, `category`, `customer`), vigencia, mínimos, usos y acumulabilidad. |
 | `promotion_services` | Servicios afectados por una promoción. |
-| `combos` | Paquete con precio individual y promocional. |
+| `promotion_modalities` | Modalidades en las que aplica una promoción (vacío = todas). |
+| `combos` | Paquete con precio individual, precio promocional, descuento calculado y vigencia. |
 | `combo_items` | Servicios del combo con cantidad. |
-| `coupons` | Cupón con mínimo, límites de uso y vigencia. |
+| `combo_modalities` | Modalidades en las que se ofrece un combo (vacío = todas). |
+| `coupons` | Cupón con mínimo, tope, límites de uso, acumulabilidad y vigencia. |
+| `coupon_services` | Servicios elegibles de un cupón (vacío = todos). |
 | `coupon_redemptions` | Canje por cliente y cotización (evita reutilización). |
 
 ### Conversaciones
@@ -70,8 +73,8 @@ Motor: MySQL 8.4 (`utf8mb4` / `utf8mb4_unicode_ci`). Base local: `soporte_app`. 
 
 | Tabla | Propósito |
 | --- | --- |
-| `quotations` | Importes calculados, moneda, vigencia, aceptación y aprobador. `unique(service_request_id, version)`. |
-| `quotation_items` | Conceptos con `unit_price_snapshot` y total. |
+| `quotations` | Importes calculados, moneda, vigencia, aceptación, aprobador, cupón y descuento manual autorizado. `unique(service_request_id, version)`. |
+| `quotation_items` | Conceptos con `unit_price_snapshot`, `discount_amount` y total. |
 | `quotation_approvals` | Decisiones de aprobación con nota. |
 | `payments` | Pagos con método, estado y referencia externa. |
 | `payment_receipts` | Comprobantes con ruta, MIME, tamaño y checksum. |
@@ -115,9 +118,11 @@ channels ─1..* conversations ─1..* messages
 - **Clientes anónimos.** `customers.user_id` es nullable y único: un cliente de WhatsApp o web puede no tener cuenta.
 - **Idempotencia de webhooks.** `messages.external_id` y `webhook_events.(channel, external_id)` evitan duplicar eventos reenviados.
 - **Sin tabla de estados de conversación.** `conversations.status` es la fuente de verdad; el historial se deriva de mensajes y asignaciones.
+- **Canje único por cotización.** `coupon_redemptions` relaciona cupón, cliente y cotización; el canje se ejecuta al aceptar y es idempotente.
+- **Descuento manual trazable.** `quotations` guarda importe, motivo y autorizador (`manual_discount_authorized_by`), y `audit_logs` registra `manual_discount_applied` y `discounts_redeemed`.
 - **Auditoría durable.** Las FK de `audit_logs`, `request_status_history` y `backup_logs` usan `nullOnDelete` para no perder el registro aunque se elimine el actor.
 - **Nombres de índice cortos.** MySQL local limita identificadores y tamaño de índice; ver `docs/architecture.md`.
 
 ## 4. Enums
 
-`App\Role`, `ModalityType`, `ConversationStatus`, `RequestStatus`, `QuotationStatus`, `ChannelType`, `VisitStatus`, `DiscountType`, `PaymentStatus`, `BackupStatus`. Todos son string-backed y sus valores coinciden con los guardados en las columnas `status`, `code`, `type`, etc.
+`App\Role`, `ModalityType`, `ConversationStatus`, `RequestStatus`, `QuotationStatus`, `ChannelType`, `VisitStatus`, `DiscountType`, `DiscountScope`, `PaymentStatus`, `BackupStatus`. Todos son string-backed y sus valores coinciden con los guardados en las columnas `status`, `code`, `type`, etc.

@@ -1,6 +1,6 @@
 # Diagrama entidad-relación
 
-Diagrama Mermaid de las relaciones de negocio de la Fase 1. Las tablas de infraestructura de Laravel (sesiones, colas, caché, passkeys) se omiten para mantenerlo legible.
+Diagrama Mermaid de las relaciones de negocio de las fases 1 a 3. Las tablas de infraestructura de Laravel (sesiones, colas, caché, passkeys) se omiten para mantenerlo legible.
 
 ```mermaid
 erDiagram
@@ -23,6 +23,11 @@ erDiagram
     services }o--o{ modalities : "service_modalities"
     services }o--o{ promotions : "promotion_services"
     services }o--o{ combos : "combo_items"
+    services }o--o{ coupons : "coupon_services"
+    promotions }o--o{ modalities : "promotion_modalities"
+    combos }o--o{ modalities : "combo_modalities"
+    coupons ||--o{ coupon_redemptions : "usos"
+    coupons ||--o{ quotations : "aplicado"
 
     channels ||--o{ conversations : "origen"
     conversations ||--o{ messages : "contiene"
@@ -98,7 +103,8 @@ erDiagram
 ## Notas de cardinalidad
 
 - `users` ↔ `customers` y `users` ↔ `technicians` son relaciones **uno a cero o uno** por el `user_id` único en los perfiles.
-- `service_modalities`, `promotion_services` y `combo_items` son tablas pivot; `combo_items` adicionalmente guarda `quantity`.
+- `service_modalities`, `promotion_services`, `promotion_modalities`, `combo_items`, `combo_modalities` y `coupon_services` son tablas pivot; `combo_items` adicionalmente guarda `quantity`.
 - `coupon_redemptions.coupon_id` + `customer_id` tienen índice compuesto para controlar `uses_per_customer`.
+- `quotations.coupon_id` y `quotations.manual_discount_authorized_by` son FK opcionales con `nullOnDelete`; el descuento manual conserva importe y motivo aunque se elimine el autorizador.
 - `quotations (service_request_id, version)` es único.
 - `webhook_events (channel, external_id)` es único y `messages.external_id` es único cuando el canal externo lo provee.

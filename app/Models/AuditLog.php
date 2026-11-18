@@ -12,6 +12,9 @@ class AuditLog extends Model
     /** @use HasFactory<Factory> */
     use HasFactory;
 
+    /** The audit table is append-only and has no updated_at column. */
+    public const UPDATED_AT = null;
+
     /** @var list<string> */
     protected $fillable = [
         'auditable_type',

@@ -35,7 +35,7 @@ class QuotationController extends Controller
 
     public function show(Quotation $quotation): JsonResponse
     {
-        return (new QuotationResource($quotation->load(['items', 'approvals'])))->response();
+        return (new QuotationResource($quotation->load(['items', 'approvals', 'coupon'])))->response();
     }
 
     public function calculate(CalculateQuotationRequest $request, QuotationEngine $engine): JsonResponse
@@ -150,6 +150,22 @@ class QuotationController extends Controller
         }
 
         $manualDistance = $validated['manual_distance_km'] ?? null;
+        $comboIds = [];
+
+        foreach (is_array($validated['combo_ids'] ?? null) ? $validated['combo_ids'] : [] as $comboId) {
+            if (is_numeric($comboId)) {
+                $comboIds[] = (int) $comboId;
+            }
+        }
+
+        $couponCode = $validated['coupon_code'] ?? null;
+        $manualDiscount = $validated['manual_discount_amount'] ?? null;
+        $manualReason = $validated['manual_discount_reason'] ?? null;
+        $user = $request->user();
+        $manualAuthorizer = is_numeric($manualDiscount) && (float) $manualDiscount > 0
+            && $user !== null && $user->can('approve quotations')
+                ? $user->id
+                : null;
 
         return new QuotationCalculationInput(
             request: $serviceRequest,
@@ -157,6 +173,11 @@ class QuotationController extends Controller
             includeDiagnostic: (bool) ($validated['include_diagnostic'] ?? false),
             manualDistanceKm: is_numeric($manualDistance) ? (float) $manualDistance : null,
             additionalChargeCodes: $chargeCodes,
+            comboIds: $comboIds,
+            couponCode: is_string($couponCode) && $couponCode !== '' ? $couponCode : null,
+            manualDiscountAmount: is_numeric($manualDiscount) ? (float) $manualDiscount : null,
+            manualDiscountReason: is_string($manualReason) ? $manualReason : null,
+            manualDiscountAuthorizedBy: $manualAuthorizer,
         );
     }
 }

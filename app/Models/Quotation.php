@@ -23,6 +23,10 @@ class Quotation extends Model
         'currency',
         'subtotal',
         'discount_total',
+        'manual_discount_amount',
+        'manual_discount_reason',
+        'manual_discount_authorized_by',
+        'coupon_id',
         'transport_total',
         'home_visit_total',
         'tax_total',
@@ -41,6 +45,7 @@ class Quotation extends Model
         return [
             'subtotal' => 'decimal:2',
             'discount_total' => 'decimal:2',
+            'manual_discount_amount' => 'decimal:2',
             'transport_total' => 'decimal:2',
             'home_visit_total' => 'decimal:2',
             'tax_total' => 'decimal:2',
@@ -63,6 +68,18 @@ class Quotation extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo<Coupon, $this> */
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(Coupon::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function manualDiscountAuthorizer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'manual_discount_authorized_by');
     }
 
     /** @return HasMany<QuotationItem, $this> */

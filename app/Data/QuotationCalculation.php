@@ -18,6 +18,10 @@ readonly class QuotationCalculation
         public float $total,
         public array $items,
         public array $snapshot,
+        public ?int $couponId = null,
+        public float $manualDiscountAmount = 0.0,
+        public ?string $manualDiscountReason = null,
+        public ?int $manualDiscountAuthorizedBy = null,
     ) {}
 
     /**
@@ -32,6 +36,9 @@ readonly class QuotationCalculation
             'home_visit_total' => $this->homeVisitTotal,
             'tax_total' => $this->taxTotal,
             'total' => $this->total,
+            'coupon_id' => $this->couponId,
+            'manual_discount_amount' => $this->manualDiscountAmount,
+            'manual_discount_reason' => $this->manualDiscountReason,
             'items' => $this->items,
             'snapshot' => $this->snapshot,
         ];

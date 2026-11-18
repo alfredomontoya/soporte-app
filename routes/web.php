@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\CatalogController;
+use App\Http\Controllers\Api\ComboController;
+use App\Http\Controllers\Api\CouponController;
 use App\Http\Controllers\Api\PricingSettingsController;
+use App\Http\Controllers\Api\PromotionController;
 use App\Http\Controllers\Api\QuotationController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +42,28 @@ Route::prefix('api')->middleware('auth')->group(function () {
     Route::get('quotations', [QuotationController::class, 'index'])->name('api.quotations.index');
     Route::post('quotations/calculate', [QuotationController::class, 'calculate'])->name('api.quotations.calculate');
     Route::post('quotations', [QuotationController::class, 'store'])->name('api.quotations.store');
+
+    Route::get('promotions', [PromotionController::class, 'index'])
+        ->middleware('permission:view promotions|manage promotions')
+        ->name('api.promotions.index');
+    Route::get('combos', [ComboController::class, 'index'])->name('api.combos.index');
+
+    Route::middleware('permission:manage promotions')->group(function (): void {
+        Route::post('promotions', [PromotionController::class, 'store'])->name('api.promotions.store');
+        Route::patch('promotions/{promotion}', [PromotionController::class, 'update'])->name('api.promotions.update');
+        Route::delete('promotions/{promotion}', [PromotionController::class, 'destroy'])->name('api.promotions.destroy');
+
+        Route::get('coupons', [CouponController::class, 'index'])->name('api.coupons.index');
+        Route::post('coupons', [CouponController::class, 'store'])->name('api.coupons.store');
+        Route::patch('coupons/{coupon}', [CouponController::class, 'update'])->name('api.coupons.update');
+        Route::delete('coupons/{coupon}', [CouponController::class, 'destroy'])->name('api.coupons.destroy');
+    });
+
+    Route::middleware('permission:manage combos')->group(function (): void {
+        Route::post('combos', [ComboController::class, 'store'])->name('api.combos.store');
+        Route::patch('combos/{combo}', [ComboController::class, 'update'])->name('api.combos.update');
+        Route::delete('combos/{combo}', [ComboController::class, 'destroy'])->name('api.combos.destroy');
+    });
 
     Route::get('quotations/{quotation}', [QuotationController::class, 'show'])->can('view', 'quotation')->name('api.quotations.show');
     Route::post('quotations/{quotation}/revise', [QuotationController::class, 'revise'])->can('revise', 'quotation')->name('api.quotations.revise');

@@ -21,18 +21,19 @@ Se conserva la estructura estándar de Laravel en lugar de crear `app/Domain/**`
 app/
 ├── Enums (archivos sueltos en app/)   # Role, RequestStatus, QuotationStatus, ...
 ├── Actions/Catalog/                    # Altas y versiones de catálogo y tarifas
-├── Actions/Quotations/                 # Crear, revisar y cambiar estado
+├── Actions/Promotions/                 # Altas de promociones, combos y cupones
+├── Actions/Quotations/                 # Crear, revisar, cambiar estado y canjear
 ├── Contracts/                          # DistanceProvider
-├── Data/                               # DTOs de entrada/salida del motor
+├── Data/                               # DTOs de entrada/salida del motor y descuentos
 ├── Exceptions/                         # PricingException, DistanceProviderException
-├── Http/Controllers/Api/               # Catálogo, tarifas y cotizaciones (JSON)
+├── Http/Controllers/Api/               # Catálogo, tarifas, cotizaciones, promociones (JSON)
 ├── Http/Requests/                      # Validación y autorización por endpoint
 ├── Http/Resources/                     # Serialización plana de respuestas
 ├── Models/                             # 40 modelos Eloquent, uno por tabla de negocio
 ├── Policies/                           # Autorización por recurso
 ├── Providers/                          # AppServiceProvider (índice MySQL, JSON sin wrapper, driver de mapas)
 ├── Services/Distance/                  # Simulador y OSRM
-├── Services/Pricing/                   # Motor, resolvedor de precios y parámetros
+├── Services/Pricing/                   # Motor de cotización, motor de descuentos, precios y parámetros
 └── Actions/Fortify/                    # Acciones de autenticación del starter kit
 
 config/
@@ -40,15 +41,16 @@ config/
 └── support.php                         # Tarifas, integraciones y backups
 
 database/
-├── migrations/                         # Esquema completo (21 migraciones)
-├── seeders/                            # Roles, catálogo y usuarios demo
+├── migrations/                         # Esquema completo (22 migraciones)
+├── seeders/                            # Roles, catálogo, promociones y usuarios demo
 └── factories/                          # Factories para pruebas de dominio
 
 docs/                                   # Esta documentación y el motor de cotizaciones
 resources/js/                           # Starter kit React/Inertia
 tests/Feature/
 ├── Catalog/                            # API de catálogo y tarifas
-├── Pricing/                            # Distancias y motor
+├── Pricing/                            # Distancias, motor de cotización y descuentos
+├── Promotions/                         # API de promociones, combos y cupones
 ├── Quotations/                         # API de cotizaciones
 └── Policies/, Seeders/, Settings/, Auth/ ...
 ```
@@ -60,17 +62,17 @@ tests/Feature/
 | Usuarios y roles (1/4) | `users`, `roles`, `permissions`, `model_has_roles`, `role_has_permissions` |
 | Clientes | `customers`, `customer_addresses` |
 | Catálogo (2) | `service_categories`, `services`, `service_tasks`, `modalities`, `service_modalities`, `service_prices`, `diagnostic_prices`, `pricing_settings`, `additional_charges` |
-| Promociones (3) | `promotions`, `promotion_services`, `combos`, `combo_items`, `coupons`, `coupon_redemptions` |
+| Promociones (3) | `promotions`, `promotion_services`, `promotion_modalities`, `combos`, `combo_items`, `combo_modalities`, `coupons`, `coupon_services`, `coupon_redemptions` |
 | Conversaciones y chatbot (5/6) | `channels`, `conversations`, `messages`, `conversation_assignments`, `webhook_events` |
 | Solicitudes (7) | `service_requests`, `request_items`, `equipment`, `request_status_history`, `service_visits` |
 | Técnicos y agenda (8) | `technicians`, `technician_specialties`, `technician_availability` |
-| Cotizaciones (2) | `quotations`, `quotation_items`, `quotation_approvals` |
+| Cotizaciones (2/3) | `quotations`, `quotation_items`, `quotation_approvals` |
 | Pagos | `payments`, `payment_receipts` |
 | Notificaciones | `notifications`, `notification_preferences` |
 | Backups | `backup_records`, `backup_schedules`, `backup_logs` |
 | Auditoría | `audit_logs` |
 
-La tabla `coupon_redemptions` se crea en la migración de cotizaciones porque referencia a `quotations`.
+La tabla `coupon_redemptions` se crea en la migración de cotizaciones porque referencia a `quotations`. En Fase 3 se agregaron los pivotes `promotion_modalities`, `combo_modalities` y `coupon_services`, y las columnas de alcance y canje en `promotions`, `combos`, `coupons` y `quotations`.
 
 ## 4. Roles y permisos
 
@@ -104,19 +106,22 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 9. **Distancias de ruta, nunca línea recta.** `DistanceProvider` tiene un driver simulador por defecto y uno OSRM; la distancia manual solo se acepta con el permiso `configure integrations`.
 10. **Parámetros administrables con fallback.** `PricingSettings` lee de `pricing_settings` y, si no existe la clave, de configuración; convierte los strings de `.env` a booleanos con `filter_var` (`'false'` no es `true`).
 11. **JSON sin envoltorio.** `JsonResource::withoutWrapping()` mantiene las respuestas API planas para React.
+12. **Descuentos deterministas y auditables.** `DiscountEngine` aplica descuento global heredado, promociones por `id`, cupón y descuento manual en ese orden; las reglas no acumulables se omiten si ya hay otra y todas quedan acotadas por `discount.max_percent`/`discount.max_amount`. Cada rechazo se explica en el snapshot.
+13. **El descuento manual requiere autorización real.** No basta con que el cliente envíe un autorizador: el motor vuelve a comprobar `approve quotations` contra la base de datos y la cotización guarda quién autorizó y por qué.
+14. **Canje al aceptar, no al cotizar.** Los usos de cupones y promociones se consumen cuando la cotización pasa a `accepted`, leyendo el snapshot inmutable, de modo que los borradores y rechazos no agotan campañas.
 
 ## 6. Mapeo de fases
 
 - **Fase 1 (completada):** módulos, relaciones, migraciones, modelos, roles, seeders y documentación.
 - **Fase 2 (implementada):** catálogo administrable, tarifas con vigencia, modalidades, transporte, motor centralizado de cotizaciones y API JSON. Detalle en `docs/quotations.md`.
-- Fase 3: promociones, combos, cupones y reglas de descuento (tablas creadas; lógica pendiente).
+- **Fase 3 (implementada):** promociones, combos, cupones, descuento manual autorizado y canje al aceptar. Detalle en `docs/promotions.md`.
 - Fases 4 en adelante: UI, chatbot, solicitudes, agenda, notificaciones, pagos y backups.
 
 Las fases posteriores **no** están implementadas y requieren autorización explícita para iniciarse.
 
 ## 7. Verificación
 
-- `php artisan test --compact`: 93 pruebas, 307 aserciones (incluye las 34 nuevas de Fase 2).
-- `vendor/bin/phpstan analyse --no-progress --error-format=table`: 0 errores.
+- `php artisan test --compact`: 111 pruebas, 377 aserciones (incluye las 12 del motor de descuentos y las 7 de la API de promociones).
+- `vendor/bin/phpstan analyse --memory-limit=1G --no-progress`: 0 errores.
 - `vendor/bin/pint --dirty --format agent` y `pnpm run types:check`: sin cambios pendientes/errores.
-- Migración `2026_11_17_210000_add_calculation_metadata_to_quotations` aplicada y catálogo demo sembrado en MySQL local.
+- Migraciones de Fase 3 (`2026_11_18_100000`, `..._100100`, `..._100200`) aplicadas y seeders ejecutados en MySQL local.

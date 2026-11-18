@@ -11,6 +11,7 @@ readonly class QuotationCalculationInput
     /**
      * @param  list<array{service_id: int, quantity: int}>  $services
      * @param  list<string>  $additionalChargeCodes
+     * @param  list<int>  $comboIds
      */
     public function __construct(
         public ServiceRequest $request,
@@ -19,6 +20,11 @@ readonly class QuotationCalculationInput
         public ?float $manualDistanceKm = null,
         public array $additionalChargeCodes = [],
         public ?CarbonImmutable $calculatedAt = null,
+        public array $comboIds = [],
+        public ?string $couponCode = null,
+        public ?float $manualDiscountAmount = null,
+        public ?string $manualDiscountReason = null,
+        public ?int $manualDiscountAuthorizedBy = null,
     ) {}
 
     /**
@@ -32,6 +38,11 @@ readonly class QuotationCalculationInput
             'include_diagnostic' => $this->includeDiagnostic,
             'manual_distance_km' => $this->manualDistanceKm,
             'additional_charge_codes' => $this->additionalChargeCodes,
+            'combo_ids' => $this->comboIds,
+            'coupon_code' => $this->couponCode,
+            'manual_discount_amount' => $this->manualDiscountAmount,
+            'manual_discount_reason' => $this->manualDiscountReason,
+            'manual_discount_authorized_by' => $this->manualDiscountAuthorizedBy,
         ];
     }
 
@@ -61,7 +72,19 @@ readonly class QuotationCalculationInput
             }
         }
 
+        $comboIds = [];
+
+        foreach (is_array($data['combo_ids'] ?? null) ? $data['combo_ids'] : [] as $comboId) {
+            if (is_numeric($comboId)) {
+                $comboIds[] = (int) $comboId;
+            }
+        }
+
         $manualDistance = $data['manual_distance_km'] ?? null;
+        $manualDiscount = $data['manual_discount_amount'] ?? null;
+        $couponCode = $data['coupon_code'] ?? null;
+        $manualReason = $data['manual_discount_reason'] ?? null;
+        $manualAuthorizer = $data['manual_discount_authorized_by'] ?? null;
 
         return new self(
             request: $request,
@@ -69,6 +92,11 @@ readonly class QuotationCalculationInput
             includeDiagnostic: (bool) ($data['include_diagnostic'] ?? false),
             manualDistanceKm: is_numeric($manualDistance) ? (float) $manualDistance : null,
             additionalChargeCodes: $chargeCodes,
+            comboIds: $comboIds,
+            couponCode: is_string($couponCode) && $couponCode !== '' ? $couponCode : null,
+            manualDiscountAmount: is_numeric($manualDiscount) ? (float) $manualDiscount : null,
+            manualDiscountReason: is_string($manualReason) ? $manualReason : null,
+            manualDiscountAuthorizedBy: is_numeric($manualAuthorizer) ? (int) $manualAuthorizer : null,
         );
     }
 }

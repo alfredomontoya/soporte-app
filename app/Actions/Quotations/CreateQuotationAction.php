@@ -3,6 +3,7 @@
 namespace App\Actions\Quotations;
 
 use App\Data\QuotationCalculation;
+use App\Models\AuditLog;
 use App\Models\Quotation;
 use App\Models\ServiceRequest;
 use App\QuotationStatus;
@@ -37,6 +38,10 @@ class CreateQuotationAction
                 'currency' => (string) config('support.currency'),
                 'subtotal' => $calculation->subtotal,
                 'discount_total' => $calculation->discountTotal,
+                'manual_discount_amount' => $calculation->manualDiscountAmount,
+                'manual_discount_reason' => $calculation->manualDiscountReason,
+                'manual_discount_authorized_by' => $calculation->manualDiscountAuthorizedBy,
+                'coupon_id' => $calculation->couponId,
                 'transport_total' => $calculation->transportTotal,
                 'home_visit_total' => $calculation->homeVisitTotal,
                 'tax_total' => $calculation->taxTotal,
@@ -57,6 +62,20 @@ class CreateQuotationAction
                     'discount_amount' => $item['discount_amount'],
                     'total' => $item['total'],
                     'currency' => (string) config('support.currency'),
+                ]);
+            }
+
+            if ($calculation->manualDiscountAmount > 0.0) {
+                AuditLog::query()->create([
+                    'auditable_type' => $quotation->getMorphClass(),
+                    'auditable_id' => $quotation->id,
+                    'action' => 'manual_discount_applied',
+                    'changes' => [
+                        'amount' => $calculation->manualDiscountAmount,
+                        'reason' => $calculation->manualDiscountReason,
+                        'authorized_by' => $calculation->manualDiscountAuthorizedBy,
+                    ],
+                    'actor_id' => $calculation->manualDiscountAuthorizedBy,
                 ]);
             }
 

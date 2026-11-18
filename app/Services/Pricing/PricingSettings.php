@@ -19,6 +19,8 @@ class PricingSettings
         'tax.rate',
         'discount.percent',
         'discount.fixed',
+        'discount.max_percent',
+        'discount.max_amount',
     ];
 
     /** @var array<string, mixed> */
@@ -38,6 +40,8 @@ class PricingSettings
             'tax.rate' => 'support.pricing.tax_rate',
             'discount.percent' => 'support.pricing.discount_percent',
             'discount.fixed' => 'support.pricing.discount_fixed',
+            'discount.max_percent' => 'support.pricing.discount_max_percent',
+            'discount.max_amount' => 'support.pricing.discount_max_amount',
         ];
     }
 

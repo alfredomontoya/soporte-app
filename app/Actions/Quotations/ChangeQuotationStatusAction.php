@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\DB;
 /** Applies the quotation workflow and records every decision. */
 class ChangeQuotationStatusAction
 {
+    public function __construct(private RedeemQuotationDiscountsAction $redeemDiscounts) {}
+
     /** @var array<string, array{from: string, to: string}> */
     private const TRANSITIONS = [
         'send' => ['from' => QuotationStatus::DRAFT->value, 'to' => QuotationStatus::SENT->value],
@@ -52,6 +54,10 @@ class ChangeQuotationStatusAction
                     'note' => $note,
                     'decided_at' => Date::now(),
                 ]);
+            }
+
+            if ($action === 'accept') {
+                $this->redeemDiscounts->handle($quotation->refresh());
             }
 
             return $quotation->refresh()->load(['items', 'approvals']);

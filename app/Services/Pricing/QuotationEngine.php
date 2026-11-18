@@ -3,15 +3,21 @@
 namespace App\Services\Pricing;
 
 use App\Contracts\DistanceProvider;
+use App\Data\DiscountContext;
+use App\Data\DiscountLine;
 use App\Data\QuotationCalculation;
 use App\Data\QuotationCalculationInput;
 use App\Exceptions\DistanceProviderException;
 use App\Exceptions\PricingException;
 use App\ModalityType;
 use App\Models\AdditionalCharge;
+use App\Models\Combo;
+use App\Models\ComboItem;
 use App\Models\CustomerAddress;
 use App\Models\Modality;
 use App\Models\Service;
+use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 
 /** Single source of truth for every quotation amount. */
@@ -21,6 +27,7 @@ class QuotationEngine
         private DistanceProvider $distanceProvider,
         private CatalogPriceResolver $priceResolver,
         private PricingSettings $settings,
+        private DiscountEngine $discountEngine,
     ) {}
 
     public function calculate(QuotationCalculationInput $input): QuotationCalculation
@@ -33,8 +40,8 @@ class QuotationEngine
             throw new PricingException('La solicitud no tiene una modalidad válida.');
         }
 
-        if ($input->services === [] && ! $input->includeDiagnostic) {
-            throw new PricingException('La cotización debe incluir al menos un servicio o el diagnóstico.');
+        if ($input->services === [] && $input->comboIds === [] && ! $input->includeDiagnostic) {
+            throw new PricingException('La cotización debe incluir al menos un servicio, un combo o el diagnóstico.');
         }
 
         $serviceIds = array_column($input->services, 'service_id');
@@ -46,6 +53,8 @@ class QuotationEngine
 
         /** @var list<array{concept_type: string, reference_id: int|null, description: string, quantity: float, unit_price_snapshot: float, discount_amount: float, total: float}> $items */
         $items = [];
+        /** @var list<DiscountLine> $discountLines */
+        $discountLines = [];
 
         foreach ($input->services as $line) {
             $service = $services->get($line['service_id']);
@@ -65,6 +74,7 @@ class QuotationEngine
             $price = $this->priceResolver->servicePrice($service, $calculatedAt);
             $unitPrice = round((float) $price->price, 2);
             $total = round($unitPrice * $line['quantity'], 2);
+            $itemIndex = count($items);
 
             $items[] = [
                 'concept_type' => 'service',
@@ -75,11 +85,22 @@ class QuotationEngine
                 'discount_amount' => 0.0,
                 'total' => $total,
             ];
+
+            $discountLines[] = new DiscountLine(
+                index: $itemIndex,
+                serviceId: $service->id,
+                categoryId: $service->service_category_id,
+                quantity: (float) $line['quantity'],
+                unitPrice: $unitPrice,
+            );
         }
+
+        $comboSnapshot = $this->appendCombos($input, $modality, $calculatedAt, $items);
 
         if ($input->includeDiagnostic) {
             $diagnosticPrice = $this->priceResolver->diagnosticPrice($calculatedAt);
             $unitPrice = round((float) $diagnosticPrice->price, 2);
+            $itemIndex = count($items);
 
             $items[] = [
                 'concept_type' => 'diagnostic',
@@ -90,6 +111,8 @@ class QuotationEngine
                 'discount_amount' => 0.0,
                 'total' => $unitPrice,
             ];
+
+            $discountLines[] = new DiscountLine($itemIndex, 0, null, 1.0, $unitPrice);
         }
 
         $charges = AdditionalCharge::query()
@@ -107,6 +130,7 @@ class QuotationEngine
             }
 
             $unitPrice = round((float) $charge->amount, 2);
+            $itemIndex = count($items);
 
             $items[] = [
                 'concept_type' => 'additional_charge',
@@ -117,28 +141,33 @@ class QuotationEngine
                 'discount_amount' => 0.0,
                 'total' => $unitPrice,
             ];
+
+            $discountLines[] = new DiscountLine($itemIndex, 0, null, 1.0, $unitPrice);
         }
 
         $subtotal = round(array_sum(array_column($items, 'total')), 2);
-        $discountPercent = max(0.0, min(100.0, $this->settings->float('discount.percent', (float) config('support.pricing.discount_percent'))));
-        $discountFixed = max(0.0, $this->settings->float('discount.fixed', (float) config('support.pricing.discount_fixed')));
-        $percentAmount = round($subtotal * $discountPercent / 100, 2);
-        $discountTotal = round(min($subtotal, $percentAmount + $discountFixed), 2);
-        $accumulatedDiscount = 0.0;
-        $lastIndex = count($items) - 1;
 
-        foreach ($items as $index => $item) {
-            if ($subtotal <= 0.0) {
-                break;
-            }
+        $discount = $this->discountEngine->calculate(new DiscountContext(
+            customerId: $input->request->customer_id,
+            calculatedAt: $calculatedAt,
+            lines: $discountLines,
+            modalityId: $modality->id,
+            couponCode: $input->couponCode,
+            manualDiscountAmount: $input->manualDiscountAmount,
+            manualDiscountReason: $input->manualDiscountReason,
+            manualDiscountAuthorizedBy: $this->authorizedUserId($input->manualDiscountAuthorizedBy),
+        ));
 
-            $itemDiscount = $index === $lastIndex
-                ? round($discountTotal - $accumulatedDiscount, 2)
-                : round($discountTotal * $item['total'] / $subtotal, 2);
-            $itemDiscount = round(min(max($itemDiscount, 0.0), $item['total']), 2);
-            $accumulatedDiscount = round($accumulatedDiscount + $itemDiscount, 2);
-            $items[$index]['discount_amount'] = $itemDiscount;
+        /** @var list<array{concept_type: string, reference_id: int|null, description: string, quantity: float, unit_price_snapshot: float, discount_amount: float, total: float}> $discountedItems */
+        $discountedItems = [];
+
+        foreach ($items as $itemIndex => $item) {
+            $item['discount_amount'] = round($discount->lineDiscounts[$itemIndex] ?? 0.0, 2);
+            $discountedItems[] = $item;
         }
+
+        $items = $discountedItems;
+        $discountTotal = $discount->total;
 
         $distanceKm = null;
         $distanceSource = null;
@@ -209,6 +238,13 @@ class QuotationEngine
             snapshot: [
                 'input' => $input->toArray(),
                 'modality' => ['id' => $modality->id, 'code' => $modality->code, 'name' => $modality->name],
+                'combos' => $comboSnapshot,
+                'discounts' => [
+                    'applied' => $discount->applied,
+                    'rejected' => $discount->rejected,
+                    'coupon_id' => $discount->couponId,
+                    'manual_amount' => $discount->manualDiscountAmount,
+                ],
                 'distance_km' => $distanceKm,
                 'distance_source' => $distanceSource,
                 'distance_provider' => $distanceSource === 'provider' ? $this->distanceProvider::class : null,
@@ -217,12 +253,92 @@ class QuotationEngine
                 'minimum_transport' => $minimumTransport,
                 'home_visit_charge' => $homeVisitTotal,
                 'tax_rate' => $taxRate,
-                'discount_percent' => $discountPercent,
-                'discount_fixed' => $discountFixed,
                 'currency' => $currency,
                 'calculated_at' => $calculatedAt->toIso8601String(),
             ],
+            couponId: $discount->couponId,
+            manualDiscountAmount: $discount->manualDiscountAmount,
+            manualDiscountReason: $discount->manualDiscountReason,
+            manualDiscountAuthorizedBy: $discount->manualDiscountAuthorizedBy,
         );
+    }
+
+    /**
+     * @param  list<array{concept_type: string, reference_id: int|null, description: string, quantity: float, unit_price_snapshot: float, discount_amount: float, total: float}>  $items
+     * @return list<array<string, mixed>>
+     */
+    private function appendCombos(
+        QuotationCalculationInput $input,
+        Modality $modality,
+        CarbonImmutable $calculatedAt,
+        array &$items,
+    ): array {
+        $comboIds = array_values(array_unique($input->comboIds));
+
+        if ($comboIds === []) {
+            return [];
+        }
+
+        $combos = Combo::query()
+            ->whereIn('id', $comboIds)
+            ->with(['modalities:id', 'items.service:id,name'])
+            ->get()
+            ->keyBy('id');
+
+        $snapshot = [];
+
+        foreach ($comboIds as $comboId) {
+            $combo = $combos->get($comboId);
+
+            if (! $combo instanceof Combo || ! $combo->isActiveAt($calculatedAt)) {
+                throw new PricingException('Uno de los combos seleccionados no está disponible.');
+            }
+
+            if ($combo->modalities->isNotEmpty()
+                && ! $combo->modalities->contains(fn (Modality $available): bool => $available->id === $modality->id)) {
+                throw new PricingException("El combo {$combo->name} no está disponible en la modalidad seleccionada.");
+            }
+
+            $unitPrice = round((float) $combo->promotional_price, 2);
+
+            $items[] = [
+                'concept_type' => 'combo',
+                'reference_id' => $combo->id,
+                'description' => $combo->name,
+                'quantity' => 1.0,
+                'unit_price_snapshot' => $unitPrice,
+                'discount_amount' => 0.0,
+                'total' => $unitPrice,
+            ];
+
+            $snapshot[] = [
+                'id' => $combo->id,
+                'name' => $combo->name,
+                'individual_price' => (float) $combo->individual_price,
+                'promotional_price' => $unitPrice,
+                'services' => $combo->items
+                    ->map(static fn (ComboItem $item): array => [
+                        'service_id' => $item->service_id,
+                        'name' => $item->service?->name,
+                        'quantity' => (int) $item->quantity,
+                    ])
+                    ->values()
+                    ->all(),
+            ];
+        }
+
+        return $snapshot;
+    }
+
+    private function authorizedUserId(?int $userId): ?int
+    {
+        if ($userId === null) {
+            return null;
+        }
+
+        $user = User::query()->find($userId);
+
+        return $user instanceof User && $user->can('approve quotations') ? $user->id : null;
     }
 
     /**
