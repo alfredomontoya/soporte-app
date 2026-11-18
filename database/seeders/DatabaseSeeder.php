@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             CatalogSeeder::class,
             PromotionSeeder::class,
             BranchSeeder::class,
+            QuickResponseSeeder::class,
         ]);
 
         // Demo accounts are deliberately local-only to avoid shipping known credentials.

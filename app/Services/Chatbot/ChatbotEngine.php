@@ -20,13 +20,17 @@ use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\ServiceRequest;
 use App\Models\User;
+use App\Notifications\CustomerMessageReceived;
+use App\Notifications\HumanSupportRequested;
 use App\RequestStatus;
 use App\Services\Pricing\QuotationEngine;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
+use Spatie\Permission\Models\Permission;
 
 /**
  * Deterministic, persistent conversation engine shared by every channel.
@@ -128,6 +132,8 @@ class ChatbotEngine
         $this->recordInbound($conversation, $text);
 
         if ($conversation->status !== ConversationStatus::BOT->value) {
+            $this->notifyAssignee($conversation);
+
             return $conversation->refresh()->load('messages');
         }
 
@@ -753,6 +759,58 @@ class ChatbotEngine
             $conversation,
             'Listo, registramos tu solicitud de atención humana. Un asesor revisará la conversación.\nMientras la atención humana esté activa, el asistente no responderá automáticamente.',
         );
+
+        $this->notifyStaff($conversation);
+    }
+
+    /** Hands the conversation back to the bot and restarts the guided flow. */
+    public function resumeBot(Conversation $conversation): Conversation
+    {
+        $conversation->update([
+            'status' => ConversationStatus::BOT->value,
+            'assigned_to' => null,
+            'closed_at' => null,
+            'priority' => 'normal',
+        ]);
+
+        $this->restartFlow($conversation);
+
+        return $conversation->refresh()->load('messages');
+    }
+
+    private function notifyStaff(Conversation $conversation): void
+    {
+        $permissions = Permission::query()
+            ->whereIn('name', ['respond conversations', 'respond assigned conversations'])
+            ->pluck('name')
+            ->all();
+
+        if ($permissions === []) {
+            return;
+        }
+
+        $staff = User::query()
+            ->where('is_active', true)
+            ->permission($permissions)
+            ->get();
+
+        if ($staff->isNotEmpty()) {
+            Notification::send($staff, new HumanSupportRequested($conversation));
+        }
+    }
+
+    private function notifyAssignee(Conversation $conversation): void
+    {
+        if ($conversation->assigned_to === null) {
+            return;
+        }
+
+        $assignee = User::query()->find($conversation->assigned_to);
+        $lastMessage = $conversation->messages()->latest('id')->first();
+
+        if ($assignee !== null && $lastMessage !== null) {
+            $assignee->notify(new CustomerMessageReceived($conversation, $lastMessage));
+        }
     }
 
     private function restartFlow(Conversation $conversation): void

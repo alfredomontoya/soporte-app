@@ -134,5 +134,5 @@ El cliente HTTP usa `fetch` con `X-XSRF-TOKEN` leído de la cookie `XSRF-TOKEN`,
 ## 8. Pendientes
 
 - Webhooks reales de WhatsApp Business Cloud y Messenger (hoy en modo `simulator`).
-- Bandeja de conversaciones para asesores (asignación, respuesta y cierre) — corresponde a la fase de solicitudes/agenda.
+- Bandeja de conversaciones para asesores (asignación, respuesta y cierre): implementada en Fase 7; ver `docs/human-support.md`.
 - Notificaciones al cliente cuando cambia el estado de su solicitud.

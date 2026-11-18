@@ -4,6 +4,7 @@ import {
     CalendarDays,
     ClipboardList,
     LayoutGrid,
+    MessageSquare,
     UserRoundCheck,
     Users,
     Wrench,
@@ -22,6 +23,7 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as agendaIndex } from '@/routes/agenda';
+import { index as inboxIndex } from '@/routes/inbox';
 import { index as branchesIndex } from '@/routes/admin/branches';
 import { index as customersIndex } from '@/routes/admin/customers';
 import { index as techniciansIndex } from '@/routes/admin/technicians';
@@ -63,6 +65,14 @@ export function AppSidebar() {
             title: 'Agenda',
             href: agendaIndex(),
             icon: CalendarDays,
+        });
+    }
+
+    if (can('view conversations') || can('respond assigned conversations')) {
+        mainNavItems.push({
+            title: 'Bandeja',
+            href: inboxIndex(),
+            icon: MessageSquare,
         });
     }
 

@@ -28,11 +28,11 @@ app/
 ├── Contracts/                          # DistanceProvider
 ├── Data/                               # DTOs de entrada/salida del motor y descuentos
 ├── Exceptions/                         # PricingException, DistanceProviderException
-├── Http/Controllers/Api/               # Catálogo, tarifas, cotizaciones, promociones y administración (JSON)
+├── Http/Controllers/Api/               # Catálogo, tarifas, cotizaciones, promociones, bandeja y notificaciones (JSON)
 ├── Http/Controllers/DashboardController.php # Indicadores por rol (Inertia)
 ├── Http/Requests/                      # Validación y autorización por endpoint
 ├── Http/Resources/                     # Serialización plana de respuestas
-├── Models/                             # 42 modelos Eloquent, uno por tabla de negocio
+├── Models/                             # 43 modelos Eloquent, uno por tabla de negocio
 ├── Policies/                           # Autorización por recurso
 ├── Providers/                          # AppServiceProvider (índice MySQL, JSON sin wrapper, driver de mapas)
 ├── Services/Chatbot/                   # Motor conversacional determinista
@@ -45,8 +45,8 @@ config/
 └── support.php                         # Tarifas, integraciones y backups
 
 database/
-├── migrations/                         # Esquema completo (24 migraciones)
-├── seeders/                            # Roles, catálogo, promociones, sucursales y usuarios demo
+├── migrations/                         # Esquema completo (26 migraciones)
+├── seeders/                            # Roles, catálogo, promociones, sucursales, respuestas rápidas y usuarios demo
 └── factories/                          # Factories para pruebas de dominio
 
 docs/                                   # Esta documentación y el motor de cotizaciones
@@ -55,6 +55,7 @@ tests/Feature/
 ├── Admin/                              # Usuarios, clientes, técnicos, sucursales y dashboard
 ├── Catalog/                            # API de catálogo y tarifas
 ├── Chatbot/                            # Flujo guiado del chat web
+├── Inbox/                              # Bandeja de atención humana y notificaciones
 ├── Pricing/                            # Distancias, motor de cotización y descuentos
 ├── Promotions/                         # API de promociones, combos y cupones
 ├── Quotations/                         # API de cotizaciones
@@ -71,6 +72,7 @@ tests/Feature/
 | Catálogo (2)                 | `service_categories`, `services`, `service_tasks`, `modalities`, `service_modalities`, `service_prices`, `diagnostic_prices`, `pricing_settings`, `additional_charges` |
 | Promociones (3)              | `promotions`, `promotion_services`, `promotion_modalities`, `combos`, `combo_items`, `combo_modalities`, `coupons`, `coupon_services`, `coupon_redemptions`            |
 | Conversaciones y chatbot (6) | `channels`, `conversations` (`public_token`, `bot_state`), `messages` (`metadata`), `conversation_assignments`, `webhook_events`                                       |
+| Atención humana (7)          | `quick_responses` y la tabla `notifications` del canal `database`                                                                                                      |
 | Solicitudes (7)              | `service_requests` (incluye `branch_id`), `request_items`, `equipment`, `request_status_history`, `service_visits`                                                     |
 | Técnicos y agenda (8)        | `technicians`, `technician_specialties`, `technician_availability`                                                                                                     |
 | Cotizaciones (2/3/4)         | `quotations`, `quotation_items`, `quotation_approvals`                                                                                                                 |
@@ -96,7 +98,8 @@ Las policies traducen esos permisos en decisiones por recurso:
 - `ServiceRequestPolicy`: administrador gestiona todo; técnico solo lo asignado; cliente solo lo propio.
 - `UserPolicy`, `CustomerPolicy`, `TechnicianPolicy` y `BranchPolicy`: la administración exige los permisos `manage users`, `manage customers`, `manage technicians` y `manage branches`; las lecturas necesarias para operar (por ejemplo, el catálogo de sucursales activas) quedan disponibles para usuarios autenticados.
 - `QuotationPolicy`: el cliente ve las suyas y no puede aprobar; administra el envío y la revisión; nadie puede aprobar dos veces una cotización `accepted` ni revisar una versión `accepted`/`superseded`.
-- `ConversationPolicy`: aplica el traspaso bot → humano y bloquea conversaciones `closed`.
+- `ConversationPolicy`: aplica el traspaso bot → humano; los técnicos ven pendientes sin asignar y sus propios casos, aceptan solo pendientes o propios, responden solo lo asignado y no pueden actuar sobre conversaciones `closed`.
+- `QuickResponsePolicy`: lectura para cualquier agente; creación, edición y desactivación solo con `respond conversations` (administrador).
 - `BackupRecordPolicy`: solo administrador, y solo restaura backups `completed`.
 
 No se usa un método `before()` con bypass de administrador: las reglas de estado se aplican también al administrador.
@@ -124,6 +127,7 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 19. **Despliegue Windows + XAMPP.** El objetivo es Windows con XAMPP (Apache/MySQL/PHP). Se mantienen las mitigaciones ya aplicadas (límite de índice de MySQL, rutas absolutas para `mysqldump`/`mysql`) y no se asume Linux ni Laravel Cloud.
 20. **Administración sobre la API JSON existente.** Las páginas Inertia de Fase 4 no duplican la lógica del backend: consumen los endpoints `/api/*` con `useHttp` para mutaciones y `fetch` para lecturas, y la navegación lateral se construye con los roles/permisos compartidos desde `HandleInertiaRequests`. Los formularios muestran errores de validación del backend y las acciones destructivas piden confirmación.
 21. **Ciclo de vida explícito para solicitudes y visitas (implementado en Fase 5).** `ChangeServiceRequestStatusAction` concentra las transiciones (`approve`, `reject`, `needs_information`, `schedule`, `start`, `complete`, `deliver`, `cancel`), registra cada cambio en `request_status_history` y cierra visitas abiertas al cancelar o rechazar. `ScheduleVisitAction` valida técnico activo, disponibilidad por día/hora, solapamiento por franja y máximo diario antes de reservar o reprogramar; `ChangeVisitStatusAction` avanza la visita y sincroniza el estado de la solicitud. Los errores de flujo se exponen como `422` con un mensaje legible mediante `WorkflowException`.
+22. **Atención humana con polling y notificaciones de base de datos (implementado en Fase 7).** La bandeja se actualiza cada 15 segundos y la campana cada 30; no se agregaron Reverb ni Pusher. Las notificaciones usan el canal `database` de Laravel (`HumanSupportRequested`, `ConversationAssigned`, `CustomerMessageReceived`) y se exponen en `/notificaciones` y en el encabezado. La asignación se audita en `conversation_assignments` liberando la anterior, y las respuestas rápidas se desactivan en lugar de borrarse. Detalle en `docs/human-support.md`.
 
 ## 6. Mapeo de fases
 
@@ -133,13 +137,14 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 - **Fase 4 (implementada):** autenticación y cuentas activas, roles/permisos, dashboard por rol, administración de usuarios, clientes, técnicos y sucursales, y navegación lateral condicionada por permisos.
 - **Fase 5 (implementada):** registro y ciclo de vida de solicitudes, aprobación/rechazo, cotización asociada, asignación manual de técnicos, agenda de visitas por día con filtros, reprogramación, cancelación, control de disponibilidad y conflictos, e historial de estados.
 - **Fase 6 (implementada):** chatbot web guiado sobre el catálogo y el motor de cotizaciones, con reanudación por token, transporte a domicilio, consulta de estado y atención humana. Detalle en `docs/chatbot-flow.md`.
-- Fases 7 en adelante: notificaciones, pagos y backups.
+- **Fase 7 (implementada):** bandeja de atención humana con toma y asignación de conversaciones, mensajería desde el panel, devolución al bot, cierre, notificaciones con historial y respuestas rápidas. Detalle en `docs/human-support.md`.
+- Fases 8 en adelante: integraciones reales de WhatsApp/Messenger, pagos y backups.
 
 Las fases posteriores **no** están implementadas y requieren autorización explícita para iniciarse.
 
 ## 7. Verificación
 
-- `php artisan test --compact`: 162 pruebas, 714 aserciones (incluye administración, dashboard por rol, motor de descuentos, API de promociones, flujo del chatbot, solicitudes y agenda de visitas).
+- `php artisan test --compact`: 183 pruebas, 798 aserciones (incluye administración, dashboard por rol, motor de descuentos, API de promociones, flujo del chatbot, solicitudes, agenda de visitas y bandeja de atención humana).
 - `vendor/bin/phpstan analyse --memory-limit=1G --no-progress`: 0 errores.
 - `vendor/bin/pint --dirty --format agent`, `pnpm run types:check`, `pnpm run check` y `pnpm run build`: sin errores.
-- Migraciones de Fase 3 (`2026_11_18_100000`, `..._100100`, `..._100200`), Fase 4 (`2026_11_18_124337`, `..._124338`) y Fase 6 (`2026_11_18_130000`) aplicadas y seeders ejecutados en MySQL local.
+- Migraciones de Fase 3 (`2026_11_18_100000`, `..._100100`, `..._100200`), Fase 4 (`2026_11_18_124337`, `..._124338`), Fase 6 (`2026_11_18_130000`) y Fase 7 (`2026_11_18_180931`) aplicadas y seeders ejecutados en MySQL local.

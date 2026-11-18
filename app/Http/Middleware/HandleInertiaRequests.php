@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Http\Resources\NotificationResource;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -44,6 +45,20 @@ class HandleInertiaRequests extends Middleware
                 'permissions' => $request->user()?->getAllPermissions()->pluck('name')->values()->all() ?? [],
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'notifications' => function () use ($request): array {
+                $user = $request->user();
+
+                if ($user === null) {
+                    return ['unread_count' => 0, 'items' => []];
+                }
+
+                return [
+                    'unread_count' => $user->unreadNotifications()->count(),
+                    'items' => NotificationResource::collection(
+                        $user->notifications()->limit(5)->get(),
+                    )->resolve(),
+                ];
+            },
         ];
     }
 }

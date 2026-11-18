@@ -4,10 +4,13 @@ use App\Http\Controllers\Api\BranchController;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\ChatbotController;
 use App\Http\Controllers\Api\ComboController;
+use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\CouponController;
 use App\Http\Controllers\Api\CustomerController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PricingSettingsController;
 use App\Http\Controllers\Api\PromotionController;
+use App\Http\Controllers\Api\QuickResponseController;
 use App\Http\Controllers\Api\QuotationController;
 use App\Http\Controllers\Api\ServiceRequestController;
 use App\Http\Controllers\Api\TechnicianController;
@@ -54,6 +57,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('permission:manage requests|view schedule|view assigned requests')->group(function (): void {
         Route::inertia('agenda', 'agenda/index')->name('agenda.index');
     });
+
+    Route::middleware('permission:view conversations|respond assigned conversations')->group(function (): void {
+        Route::inertia('bandeja', 'inbox/index')->name('inbox.index');
+    });
+
+    Route::inertia('notificaciones', 'notifications/index')->name('notifications.index');
 });
 
 Route::prefix('api')->middleware('auth')->group(function () {
@@ -147,6 +156,27 @@ Route::prefix('api')->middleware('auth')->group(function () {
     Route::post('requests/{serviceRequest}/visits', [VisitController::class, 'store'])->name('api.requests.visits.store');
     Route::patch('visits/{visit}', [VisitController::class, 'update'])->name('api.visits.update');
     Route::post('visits/{visit}/status', [VisitController::class, 'changeStatus'])->name('api.visits.status');
+
+    Route::middleware('permission:view conversations|respond assigned conversations')->group(function (): void {
+        Route::get('conversations/agents', [ConversationController::class, 'agents'])->name('api.conversations.agents');
+        Route::get('conversations', [ConversationController::class, 'index'])->name('api.conversations.index');
+        Route::get('conversations/{conversation}', [ConversationController::class, 'show'])->name('api.conversations.show');
+        Route::post('conversations/{conversation}/accept', [ConversationController::class, 'accept'])->name('api.conversations.accept');
+        Route::post('conversations/{conversation}/assign', [ConversationController::class, 'assign'])->name('api.conversations.assign');
+        Route::post('conversations/{conversation}/return-to-bot', [ConversationController::class, 'returnToBot'])->name('api.conversations.return-to-bot');
+        Route::post('conversations/{conversation}/close', [ConversationController::class, 'close'])->name('api.conversations.close');
+        Route::post('conversations/{conversation}/messages', [ConversationController::class, 'message'])->name('api.conversations.messages');
+        Route::post('conversations/{conversation}/read', [ConversationController::class, 'markRead'])->name('api.conversations.read');
+    });
+
+    Route::get('quick-responses', [QuickResponseController::class, 'index'])->name('api.quick-responses.index');
+    Route::post('quick-responses', [QuickResponseController::class, 'store'])->name('api.quick-responses.store');
+    Route::patch('quick-responses/{quickResponse}', [QuickResponseController::class, 'update'])->name('api.quick-responses.update');
+    Route::delete('quick-responses/{quickResponse}', [QuickResponseController::class, 'destroy'])->name('api.quick-responses.destroy');
+
+    Route::get('notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
+    Route::post('notifications/read-all', [NotificationController::class, 'markAllRead'])->name('api.notifications.read-all');
+    Route::post('notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('api.notifications.read');
 
     Route::get('quotations/{quotation}', [QuotationController::class, 'show'])->can('view', 'quotation')->name('api.quotations.show');
     Route::post('quotations/{quotation}/revise', [QuotationController::class, 'revise'])->can('revise', 'quotation')->name('api.quotations.revise');
