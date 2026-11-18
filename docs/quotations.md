@@ -65,6 +65,8 @@ Ejemplo con los valores por defecto: servicio de Bs 100 × 2 en modalidad `branc
 - `simulator` (por defecto): devuelve `MAPS_SIMULATED_DISTANCE_KM` (12 km). No hace llamadas de red.
 - `osrm`: consulta `OSRM_URL/route/v1/driving/{lng},{lat};{lng},{lat}`. Es una **ruta real por carretera**, nunca una línea recta. Coordenadas de sucursal: `BRANCH_LATITUDE`/`BRANCH_LONGITUDE`. Timeouts explícitos de 3 s de conexión y 5 s de respuesta.
 
+> **Múltiples sucursales (pendiente):** el negocio confirmó que habrá varias sucursales. Hoy `BRANCH_LATITUDE`/`BRANCH_LONGITUDE` son un placeholder de una sola sucursal; la implementación debe agregar `branches` y tomar el origen desde la sucursal de la solicitud. Ver `docs/architecture.md`, decisión 17.
+
 Prioridad para obtener la distancia:
 
 1. `manual_distance_km` autorizado (`distance_source = manual`).
@@ -100,7 +102,7 @@ Cálculo: `transport_total = max(minimum, rate_per_km × distance_km) × billabl
 
 Se pueden actualizar en lote con `PATCH /api/catalog/pricing-settings` (`manage prices`). El booleano se envía como `0`/`1` porque el contrato de la API es numérico. Las cadenas de `.env` se convierten con `filter_var`, de modo que `'false'` se interpreta correctamente.
 
-**Pendiente de decisión del negocio:** moneda (BOB por defecto), decimales, régimen fiscal (IVA/IT) y si los precios de catálogo son con o sin impuestos. Por ahora `tax.rate = 0` y los descuentos globales son `0`.
+**Decisión del negocio (confirmada):** moneda BOB con 2 decimales; por ahora sin IVA/IT (`tax.rate = 0`). Los precios de catálogo se interpretan **sin impuestos** y `tax.rate` es una única tasa general configurable que se **suma** al total cuando se active. Los descuentos globales heredados permanecen en `0`.
 
 ## 7. Versiones, snapshot e inmutabilidad
 

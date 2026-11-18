@@ -4,8 +4,10 @@
 
 - PHP 8.3+ con extensiones `pdo_mysql`, `pdo_sqlite`, `mbstring`, `intl`, `zip`
 - Composer 2
-- MySQL 8 (en este equipo: WAMP con MySQL 8.4.7)
+- MySQL 8 (desarrollo actual: WAMP con MySQL 8.4.7; **despliegue objetivo: Windows + XAMPP**)
 - Node + pnpm
+
+> **Entorno de despliegue confirmado:** Windows con XAMPP (Apache/MySQL/PHP). Las rutas de ejemplo para binarios usan `C:\xampp\...`; en el equipo de desarrollo actual con WAMP equivalen a `C:\wamp64\...`.
 
 ## Pasos
 
@@ -57,7 +59,14 @@ composer run dev
 
 ### Binarios de backup
 
-`config/support.php` lee rutas absolutas desde el entorno porque `mysqldump` y `mysql` no están en el `PATH` de Windows:
+`config/support.php` lee rutas absolutas desde el entorno porque `mysqldump` y `mysql` no están en el `PATH` de Windows. Ejemplo para XAMPP (despliegue objetivo):
+
+```dotenv
+BACKUP_MYSQLDUMP_PATH=C:\xampp\mysql\bin\mysqldump.exe
+BACKUP_MYSQL_PATH=C:\xampp\mysql\bin\mysql.exe
+```
+
+En el equipo de desarrollo con WAMP:
 
 ```dotenv
 BACKUP_MYSQLDUMP_PATH=C:\wamp64\bin\mysql\mysql8.4.7\bin\mysqldump.exe
@@ -74,7 +83,7 @@ MESSENGER_DRIVER=simulator
 MAPS_DRIVER=simulator
 ```
 
-No se necesitan tokens mientras los drivers sigan en modo simulador.
+No se necesitan tokens mientras los drivers sigan en modo simulador. Decisión confirmada: no hay tokens de WhatsApp Business Cloud ni de Messenger, así que se mantiene el simulador.
 
 ## Verificación
 

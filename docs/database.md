@@ -76,7 +76,7 @@ Motor: MySQL 8.4 (`utf8mb4` / `utf8mb4_unicode_ci`). Base local: `soporte_app`. 
 | `quotations` | Importes calculados, moneda, vigencia, aceptación, aprobador, cupón y descuento manual autorizado. `unique(service_request_id, version)`. |
 | `quotation_items` | Conceptos con `unit_price_snapshot`, `discount_amount` y total. |
 | `quotation_approvals` | Decisiones de aprobación con nota. |
-| `payments` | Pagos con método, estado y referencia externa. |
+| `payments` | Pagos con método, estado y referencia externa. Por ahora solo registro contable interno, sin pasarela en línea. |
 | `payment_receipts` | Comprobantes con ruta, MIME, tamaño y checksum. |
 
 ### Transversales

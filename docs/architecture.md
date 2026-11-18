@@ -109,6 +109,11 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 12. **Descuentos deterministas y auditables.** `DiscountEngine` aplica descuento global heredado, promociones por `id`, cupón y descuento manual en ese orden; las reglas no acumulables se omiten si ya hay otra y todas quedan acotadas por `discount.max_percent`/`discount.max_amount`. Cada rechazo se explica en el snapshot.
 13. **El descuento manual requiere autorización real.** No basta con que el cliente envíe un autorizador: el motor vuelve a comprobar `approve quotations` contra la base de datos y la cotización guarda quién autorizó y por qué.
 14. **Canje al aceptar, no al cotizar.** Los usos de cupones y promociones se consumen cuando la cotización pasa a `accepted`, leyendo el snapshot inmutable, de modo que los borradores y rechazos no agotan campañas.
+15. **Impuestos configurables y pagos internos.** Moneda BOB; los precios de catálogo son sin impuestos y una única tasa `tax.rate` (0 por ahora) se suma al total cuando el negocio active IVA/IT. `payments`/`payment_receipts` son solo registro contable interno: no hay pasarela de pago en línea por el momento.
+16. **Chatbot guiado determinista.** El flujo del chatbot será de pasos fijos con opciones del catálogo, sin conversación libre ni IA generativa. El estado se persiste en `conversations`/`messages` y la transición a humano sigue `ConversationPolicy`.
+17. **Múltiples sucursales (decisión confirmada, implementación pendiente).** Requiere una tabla `branches` (nombre, dirección, coordenadas, horario, `is_active`), `service_requests.branch_id`, el origen de distancia tomado de la sucursal de la solicitud y el snapshot de la sucursal en la cotización. Mientras no se implemente, `BRANCH_LATITUDE`/`BRANCH_LONGITUDE` representan una única sucursal y son un placeholder.
+18. **Integraciones en simulador confirmadas.** No hay tokens de WhatsApp Business Cloud ni de Messenger; `WHATSAPP_DRIVER`, `MESSENGER_DRIVER` y `MAPS_DRIVER` permanecen en `simulator` hasta que existan credenciales reales.
+19. **Despliegue Windows + XAMPP.** El objetivo es Windows con XAMPP (Apache/MySQL/PHP). Se mantienen las mitigaciones ya aplicadas (límite de índice de MySQL, rutas absolutas para `mysqldump`/`mysql`) y no se asume Linux ni Laravel Cloud.
 
 ## 6. Mapeo de fases
 
