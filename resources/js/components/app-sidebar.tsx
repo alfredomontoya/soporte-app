@@ -1,6 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
     Building2,
+    CalendarDays,
+    ClipboardList,
     LayoutGrid,
     UserRoundCheck,
     Users,
@@ -19,10 +21,12 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as agendaIndex } from '@/routes/agenda';
 import { index as branchesIndex } from '@/routes/admin/branches';
 import { index as customersIndex } from '@/routes/admin/customers';
 import { index as techniciansIndex } from '@/routes/admin/technicians';
 import { index as usersIndex } from '@/routes/admin/users';
+import { index as requestsIndex } from '@/routes/requests';
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
@@ -37,6 +41,30 @@ export function AppSidebar() {
             icon: LayoutGrid,
         },
     ];
+
+    if (
+        can('manage requests') ||
+        can('view assigned requests') ||
+        can('view own requests')
+    ) {
+        mainNavItems.push({
+            title: 'Solicitudes',
+            href: requestsIndex(),
+            icon: ClipboardList,
+        });
+    }
+
+    if (
+        can('manage requests') ||
+        can('view schedule') ||
+        can('view assigned requests')
+    ) {
+        mainNavItems.push({
+            title: 'Agenda',
+            href: agendaIndex(),
+            icon: CalendarDays,
+        });
+    }
 
     const administrationNavItems: NavItem[] = [];
 

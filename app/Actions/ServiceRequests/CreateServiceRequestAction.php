@@ -32,8 +32,9 @@ class CreateServiceRequestAction
         ?float $distanceKm = null,
         array $items = [],
         ?string $notes = null,
+        ?string $historyNote = null,
     ): ServiceRequest {
-        return DB::transaction(function () use ($customer, $channel, $modality, $branch, $address, $distanceKm, $items, $notes): ServiceRequest {
+        return DB::transaction(function () use ($customer, $channel, $modality, $branch, $address, $distanceKm, $items, $notes, $historyNote): ServiceRequest {
             $request = ServiceRequest::query()->create([
                 'code' => $this->generateCode(),
                 'customer_id' => $customer->id,
@@ -54,7 +55,7 @@ class CreateServiceRequestAction
                 'from_status' => null,
                 'to_status' => RequestStatus::PENDING_REVIEW->value,
                 'changed_by' => null,
-                'note' => 'Solicitud creada desde el chat web.',
+                'note' => $historyNote ?? 'Solicitud creada desde el chat web.',
             ]);
 
             return $request->load('items');

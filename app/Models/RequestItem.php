@@ -34,4 +34,16 @@ class RequestItem extends Model
     {
         return $this->belongsTo(ServiceRequest::class, 'service_request_id');
     }
+
+    /** @return BelongsTo<Service, $this> */
+    public function service(): BelongsTo
+    {
+        return $this->belongsTo(Service::class);
+    }
+
+    /** @return BelongsTo<Combo, $this> */
+    public function combo(): BelongsTo
+    {
+        return $this->belongsTo(Combo::class);
+    }
 }

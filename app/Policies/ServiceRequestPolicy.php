@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\ServiceRequest;
 use App\Models\User;
+use App\RequestStatus;
 
 /** Controls who may see and mutate a service request. */
 class ServiceRequestPolicy
@@ -48,6 +49,47 @@ class ServiceRequestPolicy
             && $user->technician !== null
             && $serviceRequest->visits()
                 ->where('technician_id', $user->technician->id)
+                ->exists();
+    }
+
+    public function approve(User $user, ServiceRequest $serviceRequest): bool
+    {
+        return $user->can('manage requests');
+    }
+
+    public function reject(User $user, ServiceRequest $serviceRequest): bool
+    {
+        return $user->can('manage requests');
+    }
+
+    public function schedule(User $user, ServiceRequest $serviceRequest): bool
+    {
+        return $user->can('manage requests') || $user->can('schedule visits');
+    }
+
+    public function assignTechnician(User $user, ServiceRequest $serviceRequest): bool
+    {
+        return $user->can('manage requests') || $user->can('assign technicians');
+    }
+
+    public function cancel(User $user, ServiceRequest $serviceRequest): bool
+    {
+        if ($user->can('manage requests')) {
+            return true;
+        }
+
+        if (! $user->can('view own requests')) {
+            return false;
+        }
+
+        $isClosed = in_array($serviceRequest->status, [
+            RequestStatus::CANCELLED->value,
+            RequestStatus::DELIVERED->value,
+        ], true);
+
+        return ! $isClosed
+            && $serviceRequest->customer()
+                ->where('user_id', $user->id)
                 ->exists();
     }
 

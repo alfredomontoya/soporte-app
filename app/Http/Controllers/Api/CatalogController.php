@@ -16,6 +16,7 @@ use App\Http\Requests\Catalog\UpdateServiceRequest;
 use App\Http\Resources\ModalityResource;
 use App\Http\Resources\ServiceCategoryResource;
 use App\Http\Resources\ServiceResource;
+use App\Models\Channel;
 use App\Models\DiagnosticPrice;
 use App\Models\Modality;
 use App\Models\Service;
@@ -43,6 +44,20 @@ class CatalogController extends Controller
             ->get();
 
         return ModalityResource::collection($modalities)->response();
+    }
+
+    public function channels(): JsonResponse
+    {
+        $channels = Channel::query()
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'code', 'name']);
+
+        return response()->json($channels->map(static fn (Channel $channel): array => [
+            'id' => $channel->id,
+            'code' => $channel->code,
+            'name' => $channel->name,
+        ])->values());
     }
 
     public function services(): JsonResponse

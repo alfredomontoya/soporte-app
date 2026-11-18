@@ -9,8 +9,10 @@ use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\PricingSettingsController;
 use App\Http\Controllers\Api\PromotionController;
 use App\Http\Controllers\Api\QuotationController;
+use App\Http\Controllers\Api\ServiceRequestController;
 use App\Http\Controllers\Api\TechnicianController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\VisitController;
 use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
@@ -43,12 +45,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('permission:manage branches')->group(function (): void {
         Route::inertia('admin/branches', 'admin/branches/index')->name('admin.branches.index');
     });
+
+    Route::middleware('permission:manage requests|view assigned requests|view own requests')->group(function (): void {
+        Route::inertia('solicitudes', 'requests/index')->name('requests.index');
+        Route::inertia('solicitudes/{serviceRequest}', 'requests/show')->name('requests.show');
+    });
+
+    Route::middleware('permission:manage requests|view schedule|view assigned requests')->group(function (): void {
+        Route::inertia('agenda', 'agenda/index')->name('agenda.index');
+    });
 });
 
 Route::prefix('api')->middleware('auth')->group(function () {
     Route::get('catalog/categories', [CatalogController::class, 'categories'])->name('api.catalog.categories');
     Route::get('catalog/services', [CatalogController::class, 'services'])->name('api.catalog.services');
     Route::get('catalog/modalities', [CatalogController::class, 'modalities'])->name('api.catalog.modalities');
+    Route::get('catalog/channels', [CatalogController::class, 'channels'])->name('api.catalog.channels');
     Route::get('catalog/diagnostic-prices', [CatalogController::class, 'diagnosticPrices'])->name('api.catalog.diagnostic-prices');
     Route::get('catalog/pricing-settings', [PricingSettingsController::class, 'index'])->name('api.catalog.pricing-settings');
 
@@ -124,6 +136,17 @@ Route::prefix('api')->middleware('auth')->group(function () {
         Route::patch('branches/{branch}', [BranchController::class, 'update'])->name('api.branches.update');
         Route::delete('branches/{branch}', [BranchController::class, 'destroy'])->name('api.branches.destroy');
     });
+
+    Route::get('requests', [ServiceRequestController::class, 'index'])->name('api.requests.index');
+    Route::post('requests', [ServiceRequestController::class, 'store'])->name('api.requests.store');
+    Route::get('requests/{serviceRequest}', [ServiceRequestController::class, 'show'])->name('api.requests.show');
+    Route::post('requests/{serviceRequest}/status', [ServiceRequestController::class, 'changeStatus'])->name('api.requests.status');
+
+    Route::get('visits', [VisitController::class, 'index'])->name('api.visits.index');
+    Route::get('scheduling/technicians', [VisitController::class, 'technicians'])->name('api.scheduling.technicians');
+    Route::post('requests/{serviceRequest}/visits', [VisitController::class, 'store'])->name('api.requests.visits.store');
+    Route::patch('visits/{visit}', [VisitController::class, 'update'])->name('api.visits.update');
+    Route::post('visits/{visit}/status', [VisitController::class, 'changeStatus'])->name('api.visits.status');
 
     Route::get('quotations/{quotation}', [QuotationController::class, 'show'])->can('view', 'quotation')->name('api.quotations.show');
     Route::post('quotations/{quotation}/revise', [QuotationController::class, 'revise'])->can('revise', 'quotation')->name('api.quotations.revise');

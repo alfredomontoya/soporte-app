@@ -123,6 +123,7 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 18. **Integraciones en simulador confirmadas.** No hay tokens de WhatsApp Business Cloud ni de Messenger; `WHATSAPP_DRIVER`, `MESSENGER_DRIVER` y `MAPS_DRIVER` permanecen en `simulator` hasta que existan credenciales reales.
 19. **Despliegue Windows + XAMPP.** El objetivo es Windows con XAMPP (Apache/MySQL/PHP). Se mantienen las mitigaciones ya aplicadas (límite de índice de MySQL, rutas absolutas para `mysqldump`/`mysql`) y no se asume Linux ni Laravel Cloud.
 20. **Administración sobre la API JSON existente.** Las páginas Inertia de Fase 4 no duplican la lógica del backend: consumen los endpoints `/api/*` con `useHttp` para mutaciones y `fetch` para lecturas, y la navegación lateral se construye con los roles/permisos compartidos desde `HandleInertiaRequests`. Los formularios muestran errores de validación del backend y las acciones destructivas piden confirmación.
+21. **Ciclo de vida explícito para solicitudes y visitas (implementado en Fase 5).** `ChangeServiceRequestStatusAction` concentra las transiciones (`approve`, `reject`, `needs_information`, `schedule`, `start`, `complete`, `deliver`, `cancel`), registra cada cambio en `request_status_history` y cierra visitas abiertas al cancelar o rechazar. `ScheduleVisitAction` valida técnico activo, disponibilidad por día/hora, solapamiento por franja y máximo diario antes de reservar o reprogramar; `ChangeVisitStatusAction` avanza la visita y sincroniza el estado de la solicitud. Los errores de flujo se exponen como `422` con un mensaje legible mediante `WorkflowException`.
 
 ## 6. Mapeo de fases
 
@@ -130,14 +131,15 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 - **Fase 2 (implementada):** catálogo administrable, tarifas con vigencia, modalidades, transporte, motor centralizado de cotizaciones y API JSON. Detalle en `docs/quotations.md`.
 - **Fase 3 (implementada):** promociones, combos, cupones, descuento manual autorizado y canje al aceptar. Detalle en `docs/promotions.md`.
 - **Fase 4 (implementada):** autenticación y cuentas activas, roles/permisos, dashboard por rol, administración de usuarios, clientes, técnicos y sucursales, y navegación lateral condicionada por permisos.
+- **Fase 5 (implementada):** registro y ciclo de vida de solicitudes, aprobación/rechazo, cotización asociada, asignación manual de técnicos, agenda de visitas por día con filtros, reprogramación, cancelación, control de disponibilidad y conflictos, e historial de estados.
 - **Fase 6 (implementada):** chatbot web guiado sobre el catálogo y el motor de cotizaciones, con reanudación por token, transporte a domicilio, consulta de estado y atención humana. Detalle en `docs/chatbot-flow.md`.
-- Fases 5, 7 en adelante: solicitudes, agenda, notificaciones, pagos y backups.
+- Fases 7 en adelante: notificaciones, pagos y backups.
 
 Las fases posteriores **no** están implementadas y requieren autorización explícita para iniciarse.
 
 ## 7. Verificación
 
-- `php artisan test --compact`: 145 pruebas, 611 aserciones (incluye administración, dashboard por rol, motor de descuentos, API de promociones y flujo del chatbot).
+- `php artisan test --compact`: 162 pruebas, 714 aserciones (incluye administración, dashboard por rol, motor de descuentos, API de promociones, flujo del chatbot, solicitudes y agenda de visitas).
 - `vendor/bin/phpstan analyse --memory-limit=1G --no-progress`: 0 errores.
 - `vendor/bin/pint --dirty --format agent`, `pnpm run types:check`, `pnpm run check` y `pnpm run build`: sin errores.
 - Migraciones de Fase 3 (`2026_11_18_100000`, `..._100100`, `..._100200`), Fase 4 (`2026_11_18_124337`, `..._124338`) y Fase 6 (`2026_11_18_130000`) aplicadas y seeders ejecutados en MySQL local.

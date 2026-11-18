@@ -33,6 +33,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Scheduling
+    |--------------------------------------------------------------------------
+    |
+    | Visits are booked in fixed slots. The slot length is used to detect
+    | overlapping assignments for the same technician.
+    */
+    'scheduling' => [
+        'slot_minutes' => env('SCHEDULING_SLOT_MINUTES', 60),
+        'max_daily_visits' => env('SCHEDULING_MAX_DAILY_VISITS', 0),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | External integrations
     |--------------------------------------------------------------------------
     |

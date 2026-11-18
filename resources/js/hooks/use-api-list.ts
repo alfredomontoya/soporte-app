@@ -89,7 +89,9 @@ export function useApiResource<T>(url: string): {
     data: T | null;
     loading: boolean;
     error: string | null;
+    reload: () => void;
 } {
+    const [version, setVersion] = useState(0);
     const [state, setState] = useState<{
         data: T | null;
         loading: boolean;
@@ -98,6 +100,8 @@ export function useApiResource<T>(url: string): {
 
     useEffect(() => {
         const controller = new AbortController();
+
+        setState((current) => ({ ...current, loading: true, error: null }));
 
         fetch(url, {
             headers: { Accept: 'application/json' },
@@ -128,7 +132,9 @@ export function useApiResource<T>(url: string): {
             });
 
         return () => controller.abort();
-    }, [url]);
+    }, [url, version]);
 
-    return state;
+    const reload = useCallback(() => setVersion((current) => current + 1), []);
+
+    return { ...state, reload };
 }

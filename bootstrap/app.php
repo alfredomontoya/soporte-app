@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\PricingException;
+use App\Exceptions\WorkflowException;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -37,6 +38,10 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $exceptions->render(function (PricingException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        });
+
+        $exceptions->render(function (WorkflowException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         });
     })->create();
