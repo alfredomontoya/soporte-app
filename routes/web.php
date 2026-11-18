@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\BranchController;
 use App\Http\Controllers\Api\CatalogController;
+use App\Http\Controllers\Api\ChatbotController;
 use App\Http\Controllers\Api\ComboController;
 use App\Http\Controllers\Api\CouponController;
 use App\Http\Controllers\Api\CustomerController;
@@ -14,6 +15,15 @@ use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
+
+Route::get('chat', [ChatbotController::class, 'page'])->name('chat');
+
+Route::prefix('api/chat')->middleware('throttle:60,1')->group(function (): void {
+    Route::post('/', [ChatbotController::class, 'start'])->name('api.chat.start');
+    Route::get('{conversation:public_token}', [ChatbotController::class, 'show'])->name('api.chat.show');
+    Route::post('{conversation:public_token}/messages', [ChatbotController::class, 'message'])->name('api.chat.messages');
+    Route::post('{conversation:public_token}/human', [ChatbotController::class, 'human'])->name('api.chat.human');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');

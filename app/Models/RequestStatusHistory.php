@@ -12,6 +12,12 @@ class RequestStatusHistory extends Model
     /** @use HasFactory<Factory> */
     use HasFactory;
 
+    /** The migration created the singular table name. */
+    protected $table = 'request_status_history';
+
+    /** The history is append-only; the table only stores `created_at`. */
+    public const UPDATED_AT = null;
+
     /** @var list<string> */
     protected $fillable = [
         'service_request_id',

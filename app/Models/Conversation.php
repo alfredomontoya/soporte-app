@@ -15,9 +15,11 @@ class Conversation extends Model
 
     /** @var list<string> */
     protected $fillable = [
+        'public_token',
         'customer_id',
         'channel_id',
         'status',
+        'bot_state',
         'priority',
         'assigned_to',
         'last_message_at',
@@ -28,6 +30,7 @@ class Conversation extends Model
     protected function casts(): array
     {
         return [
+            'bot_state' => 'array',
             'last_message_at' => 'datetime',
             'closed_at' => 'datetime',
             'created_at' => 'datetime',

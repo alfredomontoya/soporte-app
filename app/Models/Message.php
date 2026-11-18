@@ -18,6 +18,7 @@ class Message extends Model
         'sender_type',
         'sender_id',
         'body',
+        'metadata',
         'external_id',
         'is_read',
         'sent_at',
@@ -27,6 +28,7 @@ class Message extends Model
     protected function casts(): array
     {
         return [
+            'metadata' => 'array',
             'is_read' => 'boolean',
             'sent_at' => 'datetime',
             'created_at' => 'datetime',
