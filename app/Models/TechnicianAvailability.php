@@ -12,6 +12,9 @@ class TechnicianAvailability extends Model
     /** @use HasFactory<Factory> */
     use HasFactory;
 
+    /** @var string */
+    protected $table = 'technician_availability';
+
     /** @var list<string> */
     protected $fillable = [
         'technician_id',

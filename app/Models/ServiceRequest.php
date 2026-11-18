@@ -20,6 +20,7 @@ class ServiceRequest extends Model
     protected $fillable = [
         'code',
         'customer_id',
+        'branch_id',
         'channel_id',
         'modality_id',
         'customer_address_id',
@@ -45,6 +46,12 @@ class ServiceRequest extends Model
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
+    }
+
+    /** @return BelongsTo<Branch, $this> */
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
     }
 
     /** @return BelongsTo<Channel, $this> */

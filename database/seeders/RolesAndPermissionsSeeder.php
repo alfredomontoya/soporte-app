@@ -16,6 +16,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'manage users',
             'manage technicians',
             'manage customers',
+            'manage branches',
             'manage categories',
             'manage services',
             'manage prices',

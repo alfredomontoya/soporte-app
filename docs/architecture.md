@@ -2,34 +2,36 @@
 
 ## 1. Stack y convenciones
 
-| Capa | Tecnología |
-| --- | --- |
-| Backend | Laravel 13, PHP 8.3 |
+| Capa          | Tecnología                                                     |
+| ------------- | -------------------------------------------------------------- |
+| Backend       | Laravel 13, PHP 8.3                                            |
 | Base de datos | MySQL 8.4 (producción y local), SQLite en memoria para pruebas |
-| Frontend | React 19 + TypeScript + Inertia 3 + Tailwind 4 + shadcn/ui |
-| Auth | Fortify (starter kit React) + Spatie Laravel Permission 8.5 |
-| Pruebas | Pest 4.7 |
-| Build | Vite 7 vía `vp` (pnpm) |
+| Frontend      | React 19 + TypeScript + Inertia 3 + Tailwind 4 + shadcn/ui     |
+| Auth          | Fortify (starter kit React) + Spatie Laravel Permission 8.5    |
+| Pruebas       | Pest 4.7                                                       |
+| Build         | Vite 7 vía `vp` (pnpm)                                         |
 
 Los identificadores de clases, métodos, tablas y columnas son en inglés; la documentación comercial y la interfaz son en español.
 
 ## 2. Estructura de directorios
 
-Se conserva la estructura estándar de Laravel en lugar de crear `app/Domain/**`. El prompt maestro lo permite explícitamente: *"La estructura definitiva debe adaptarse a las convenciones de Laravel sin crear directorios innecesarios"*. La modularización se logra por dominio dentro de los directorios canónicos:
+Se conserva la estructura estándar de Laravel en lugar de crear `app/Domain/**`. El prompt maestro lo permite explícitamente: _"La estructura definitiva debe adaptarse a las convenciones de Laravel sin crear directorios innecesarios"_. La modularización se logra por dominio dentro de los directorios canónicos:
 
 ```text
 app/
 ├── Enums (archivos sueltos en app/)   # Role, RequestStatus, QuotationStatus, ...
+├── Actions/Admin/                      # Altas y bajas de usuarios, clientes, técnicos y sucursales
 ├── Actions/Catalog/                    # Altas y versiones de catálogo y tarifas
 ├── Actions/Promotions/                 # Altas de promociones, combos y cupones
 ├── Actions/Quotations/                 # Crear, revisar, cambiar estado y canjear
 ├── Contracts/                          # DistanceProvider
 ├── Data/                               # DTOs de entrada/salida del motor y descuentos
 ├── Exceptions/                         # PricingException, DistanceProviderException
-├── Http/Controllers/Api/               # Catálogo, tarifas, cotizaciones, promociones (JSON)
+├── Http/Controllers/Api/               # Catálogo, tarifas, cotizaciones, promociones y administración (JSON)
+├── Http/Controllers/DashboardController.php # Indicadores por rol (Inertia)
 ├── Http/Requests/                      # Validación y autorización por endpoint
 ├── Http/Resources/                     # Serialización plana de respuestas
-├── Models/                             # 40 modelos Eloquent, uno por tabla de negocio
+├── Models/                             # 42 modelos Eloquent, uno por tabla de negocio
 ├── Policies/                           # Autorización por recurso
 ├── Providers/                          # AppServiceProvider (índice MySQL, JSON sin wrapper, driver de mapas)
 ├── Services/Distance/                  # Simulador y OSRM
@@ -41,13 +43,14 @@ config/
 └── support.php                         # Tarifas, integraciones y backups
 
 database/
-├── migrations/                         # Esquema completo (22 migraciones)
-├── seeders/                            # Roles, catálogo, promociones y usuarios demo
+├── migrations/                         # Esquema completo (24 migraciones)
+├── seeders/                            # Roles, catálogo, promociones, sucursales y usuarios demo
 └── factories/                          # Factories para pruebas de dominio
 
 docs/                                   # Esta documentación y el motor de cotizaciones
-resources/js/                           # Starter kit React/Inertia
+resources/js/                           # Starter kit React/Inertia + páginas de administración
 tests/Feature/
+├── Admin/                              # Usuarios, clientes, técnicos, sucursales y dashboard
 ├── Catalog/                            # API de catálogo y tarifas
 ├── Pricing/                            # Distancias, motor de cotización y descuentos
 ├── Promotions/                         # API de promociones, combos y cupones
@@ -57,36 +60,38 @@ tests/Feature/
 
 ## 3. Módulos y tablas responsables
 
-| Módulo (fase) | Tablas principales |
-| --- | --- |
-| Usuarios y roles (1/4) | `users`, `roles`, `permissions`, `model_has_roles`, `role_has_permissions` |
-| Clientes | `customers`, `customer_addresses` |
-| Catálogo (2) | `service_categories`, `services`, `service_tasks`, `modalities`, `service_modalities`, `service_prices`, `diagnostic_prices`, `pricing_settings`, `additional_charges` |
-| Promociones (3) | `promotions`, `promotion_services`, `promotion_modalities`, `combos`, `combo_items`, `combo_modalities`, `coupons`, `coupon_services`, `coupon_redemptions` |
-| Conversaciones y chatbot (5/6) | `channels`, `conversations`, `messages`, `conversation_assignments`, `webhook_events` |
-| Solicitudes (7) | `service_requests`, `request_items`, `equipment`, `request_status_history`, `service_visits` |
-| Técnicos y agenda (8) | `technicians`, `technician_specialties`, `technician_availability` |
-| Cotizaciones (2/3) | `quotations`, `quotation_items`, `quotation_approvals` |
-| Pagos | `payments`, `payment_receipts` |
-| Notificaciones | `notifications`, `notification_preferences` |
-| Backups | `backup_records`, `backup_schedules`, `backup_logs` |
-| Auditoría | `audit_logs` |
+| Módulo (fase)                  | Tablas principales                                                                                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Usuarios y roles (1/4)         | `users`, `roles`, `permissions`, `model_has_roles`, `role_has_permissions`                                                                                             |
+| Clientes                       | `customers`, `customer_addresses`                                                                                                                                      |
+| Sucursales (4)                 | `branches`                                                                                                                                                             |
+| Catálogo (2)                   | `service_categories`, `services`, `service_tasks`, `modalities`, `service_modalities`, `service_prices`, `diagnostic_prices`, `pricing_settings`, `additional_charges` |
+| Promociones (3)                | `promotions`, `promotion_services`, `promotion_modalities`, `combos`, `combo_items`, `combo_modalities`, `coupons`, `coupon_services`, `coupon_redemptions`            |
+| Conversaciones y chatbot (5/6) | `channels`, `conversations`, `messages`, `conversation_assignments`, `webhook_events`                                                                                  |
+| Solicitudes (7)                | `service_requests` (incluye `branch_id`), `request_items`, `equipment`, `request_status_history`, `service_visits`                                                     |
+| Técnicos y agenda (8)          | `technicians`, `technician_specialties`, `technician_availability`                                                                                                     |
+| Cotizaciones (2/3/4)           | `quotations`, `quotation_items`, `quotation_approvals`                                                                                                                 |
+| Pagos                          | `payments`, `payment_receipts`                                                                                                                                         |
+| Notificaciones                 | `notifications`, `notification_preferences`                                                                                                                            |
+| Backups                        | `backup_records`, `backup_schedules`, `backup_logs`                                                                                                                    |
+| Auditoría                      | `audit_logs`                                                                                                                                                           |
 
 La tabla `coupon_redemptions` se crea en la migración de cotizaciones porque referencia a `quotations`. En Fase 3 se agregaron los pivotes `promotion_modalities`, `combo_modalities` y `coupon_services`, y las columnas de alcance y canje en `promotions`, `combos`, `coupons` y `quotations`.
 
 ## 4. Roles y permisos
 
-Roles definidos en `App\Role`: `admin`, `technician`, `customer`. `RolesAndPermissionsSeeder` registra 42 permisos en el guard `web` (18 de administrador, 13 de técnico, 11 de cliente).
+Roles definidos en `App\Role`: `admin`, `technician`, `customer`. `RolesAndPermissionsSeeder` registra 43 permisos en el guard `web` (19 de administrador, 13 de técnico, 11 de cliente).
 
-| Rol | Responsabilidad |
-| --- | --- |
-| `admin` | Catálogo, tarifas, promociones, usuarios, conversaciones, cotizaciones, agenda, reportes, integraciones, backups y restauración. |
+| Rol          | Responsabilidad                                                                                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `admin`      | Catálogo, tarifas, promociones, usuarios, conversaciones, cotizaciones, agenda, reportes, integraciones, backups y restauración.                |
 | `technician` | Ver agenda y solicitudes asignadas, registrar diagnóstico/observaciones/fotos/materiales, proponer trabajos adicionales y finalizar el trabajo. |
-| `customer` | Ver catálogo y precios, solicitar servicios y cotizaciones, responder cotizaciones, chatear, pedir atención humana y consultar su historial. |
+| `customer`   | Ver catálogo y precios, solicitar servicios y cotizaciones, responder cotizaciones, chatear, pedir atención humana y consultar su historial.    |
 
 Las policies traducen esos permisos en decisiones por recurso:
 
 - `ServiceRequestPolicy`: administrador gestiona todo; técnico solo lo asignado; cliente solo lo propio.
+- `UserPolicy`, `CustomerPolicy`, `TechnicianPolicy` y `BranchPolicy`: la administración exige los permisos `manage users`, `manage customers`, `manage technicians` y `manage branches`; las lecturas necesarias para operar (por ejemplo, el catálogo de sucursales activas) quedan disponibles para usuarios autenticados.
 - `QuotationPolicy`: el cliente ve las suyas y no puede aprobar; administra el envío y la revisión; nadie puede aprobar dos veces una cotización `accepted` ni revisar una versión `accepted`/`superseded`.
 - `ConversationPolicy`: aplica el traspaso bot → humano y bloquea conversaciones `closed`.
 - `BackupRecordPolicy`: solo administrador, y solo restaura backups `completed`.
@@ -111,22 +116,24 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 14. **Canje al aceptar, no al cotizar.** Los usos de cupones y promociones se consumen cuando la cotización pasa a `accepted`, leyendo el snapshot inmutable, de modo que los borradores y rechazos no agotan campañas.
 15. **Impuestos configurables y pagos internos.** Moneda BOB; los precios de catálogo son sin impuestos y una única tasa `tax.rate` (0 por ahora) se suma al total cuando el negocio active IVA/IT. `payments`/`payment_receipts` son solo registro contable interno: no hay pasarela de pago en línea por el momento.
 16. **Chatbot guiado determinista.** El flujo del chatbot será de pasos fijos con opciones del catálogo, sin conversación libre ni IA generativa. El estado se persiste en `conversations`/`messages` y la transición a humano sigue `ConversationPolicy`.
-17. **Múltiples sucursales (decisión confirmada, implementación pendiente).** Requiere una tabla `branches` (nombre, dirección, coordenadas, horario, `is_active`), `service_requests.branch_id`, el origen de distancia tomado de la sucursal de la solicitud y el snapshot de la sucursal en la cotización. Mientras no se implemente, `BRANCH_LATITUDE`/`BRANCH_LONGITUDE` representan una única sucursal y son un placeholder.
+17. **Múltiples sucursales (implementado en Fase 4).** `branches` guarda nombre, dirección, coordenadas, horario y `is_active`; `service_requests.branch_id` define el origen de la solicitud y `QuotationEngine` toma la distancia desde esa sucursal. La sucursal usada queda congelada en `calculation_snapshot.branch`. Si una solicitud histórica no tiene sucursal, se mantienen `BRANCH_LATITUDE`/`BRANCH_LONGITUDE` como respaldo de una sola sucursal.
 18. **Integraciones en simulador confirmadas.** No hay tokens de WhatsApp Business Cloud ni de Messenger; `WHATSAPP_DRIVER`, `MESSENGER_DRIVER` y `MAPS_DRIVER` permanecen en `simulator` hasta que existan credenciales reales.
 19. **Despliegue Windows + XAMPP.** El objetivo es Windows con XAMPP (Apache/MySQL/PHP). Se mantienen las mitigaciones ya aplicadas (límite de índice de MySQL, rutas absolutas para `mysqldump`/`mysql`) y no se asume Linux ni Laravel Cloud.
+20. **Administración sobre la API JSON existente.** Las páginas Inertia de Fase 4 no duplican la lógica del backend: consumen los endpoints `/api/*` con `useHttp` para mutaciones y `fetch` para lecturas, y la navegación lateral se construye con los roles/permisos compartidos desde `HandleInertiaRequests`. Los formularios muestran errores de validación del backend y las acciones destructivas piden confirmación.
 
 ## 6. Mapeo de fases
 
 - **Fase 1 (completada):** módulos, relaciones, migraciones, modelos, roles, seeders y documentación.
 - **Fase 2 (implementada):** catálogo administrable, tarifas con vigencia, modalidades, transporte, motor centralizado de cotizaciones y API JSON. Detalle en `docs/quotations.md`.
 - **Fase 3 (implementada):** promociones, combos, cupones, descuento manual autorizado y canje al aceptar. Detalle en `docs/promotions.md`.
-- Fases 4 en adelante: UI, chatbot, solicitudes, agenda, notificaciones, pagos y backups.
+- **Fase 4 (implementada):** autenticación y cuentas activas, roles/permisos, dashboard por rol, administración de usuarios, clientes, técnicos y sucursales, y navegación lateral condicionada por permisos.
+- Fases 5 en adelante: chatbot, solicitudes, agenda, notificaciones, pagos y backups.
 
 Las fases posteriores **no** están implementadas y requieren autorización explícita para iniciarse.
 
 ## 7. Verificación
 
-- `php artisan test --compact`: 111 pruebas, 377 aserciones (incluye las 12 del motor de descuentos y las 7 de la API de promociones).
+- `php artisan test --compact`: 135 pruebas, 519 aserciones (incluye administración, dashboard por rol, motor de descuentos y API de promociones).
 - `vendor/bin/phpstan analyse --memory-limit=1G --no-progress`: 0 errores.
-- `vendor/bin/pint --dirty --format agent` y `pnpm run types:check`: sin cambios pendientes/errores.
-- Migraciones de Fase 3 (`2026_11_18_100000`, `..._100100`, `..._100200`) aplicadas y seeders ejecutados en MySQL local.
+- `vendor/bin/pint --dirty --format agent`, `pnpm run types:check`, `pnpm run check` y `pnpm run build`: sin errores.
+- Migraciones de Fase 3 (`2026_11_18_100000`, `..._100100`, `..._100200`) y Fase 4 (`2026_11_18_124337`, `..._124338`) aplicadas y seeders ejecutados en MySQL local.

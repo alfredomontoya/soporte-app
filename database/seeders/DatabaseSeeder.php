@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             RolesAndPermissionsSeeder::class,
             CatalogSeeder::class,
             PromotionSeeder::class,
+            BranchSeeder::class,
         ]);
 
         // Demo accounts are deliberately local-only to avoid shipping known credentials.

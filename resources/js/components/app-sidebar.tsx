@@ -1,7 +1,12 @@
-import { Link } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid } from 'lucide-react';
+import { Link, usePage } from '@inertiajs/react';
+import {
+    Building2,
+    LayoutGrid,
+    UserRoundCheck,
+    Users,
+    Wrench,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
-import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -14,30 +19,59 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
+import { index as branchesIndex } from '@/routes/admin/branches';
+import { index as customersIndex } from '@/routes/admin/customers';
+import { index as techniciansIndex } from '@/routes/admin/technicians';
+import { index as usersIndex } from '@/routes/admin/users';
 import type { NavItem } from '@/types';
 
-const mainNavItems: NavItem[] = [
-    {
-        title: 'Dashboard',
-        href: dashboard(),
-        icon: LayoutGrid,
-    },
-];
-
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/laravel/react-starter-kit',
-        icon: FolderGit2,
-    },
-    {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#react',
-        icon: BookOpen,
-    },
-];
-
 export function AppSidebar() {
+    const { auth } = usePage().props;
+    const permissions = auth.permissions ?? [];
+    const can = (permission: string) => permissions.includes(permission);
+
+    const mainNavItems: NavItem[] = [
+        {
+            title: 'Dashboard',
+            href: dashboard(),
+            icon: LayoutGrid,
+        },
+    ];
+
+    const administrationNavItems: NavItem[] = [];
+
+    if (can('manage users')) {
+        administrationNavItems.push({
+            title: 'Usuarios',
+            href: usersIndex(),
+            icon: Users,
+        });
+    }
+
+    if (can('manage customers')) {
+        administrationNavItems.push({
+            title: 'Clientes',
+            href: customersIndex(),
+            icon: UserRoundCheck,
+        });
+    }
+
+    if (can('manage technicians')) {
+        administrationNavItems.push({
+            title: 'Técnicos',
+            href: techniciansIndex(),
+            icon: Wrench,
+        });
+    }
+
+    if (can('manage branches')) {
+        administrationNavItems.push({
+            title: 'Sucursales',
+            href: branchesIndex(),
+            icon: Building2,
+        });
+    }
+
     return (
         <Sidebar collapsible="icon" variant="inset">
             <SidebarHeader>
@@ -53,11 +87,14 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain items={mainNavItems} label="Operación" />
+                <NavMain
+                    items={administrationNavItems}
+                    label="Administración"
+                />
             </SidebarContent>
 
             <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

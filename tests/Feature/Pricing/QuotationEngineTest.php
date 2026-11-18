@@ -4,8 +4,11 @@ use App\Actions\Catalog\SetServicePriceAction;
 use App\Actions\Quotations\ChangeQuotationStatusAction;
 use App\Actions\Quotations\CreateQuotationAction;
 use App\Actions\Quotations\ReviseQuotationAction;
+use App\Contracts\DistanceProvider;
 use App\Data\QuotationCalculationInput;
 use App\Exceptions\PricingException;
+use App\Models\Branch;
+use App\Models\Customer;
 use App\Models\CustomerAddress;
 use App\Models\DiagnosticPrice;
 use App\Models\Modality;
@@ -205,4 +208,51 @@ test('an accepted quotation keeps its snapshot even after the price changes', fu
         ->and((float) $quotation->total)->toBe(100.0)
         ->and(fn () => app(ReviseQuotationAction::class)->handle($quotation))
         ->toThrow(PricingException::class);
+});
+
+test('the request branch is the distance origin and is snapshotted', function () {
+    $branch = Branch::factory()->create([
+        'latitude' => -17.7,
+        'longitude' => -63.1,
+    ]);
+    $modality = Modality::firstOrCreate(['code' => 'pickup'], ['name' => 'Pickup']);
+    $customer = Customer::factory()->create();
+    $address = CustomerAddress::create([
+        'customer_id' => $customer->id,
+        'address_line1' => 'Calle 1',
+        'latitude' => -17.8,
+        'longitude' => -63.2,
+        'is_default' => true,
+    ]);
+    $request = ServiceRequest::factory()->for($customer)->for($modality)->create([
+        'branch_id' => $branch->id,
+        'customer_address_id' => $address->id,
+        'distance_km' => null,
+    ]);
+    $service = pricedService(100);
+
+    $provider = new class implements DistanceProvider
+    {
+        /** @var list<array{float, float, float, float}> */
+        public array $calls = [];
+
+        public function distanceInKm(float $originLat, float $originLng, float $destinationLat, float $destinationLng): float
+        {
+            $this->calls[] = [$originLat, $originLng, $destinationLat, $destinationLng];
+
+            return 10.0;
+        }
+    };
+
+    app()->instance(DistanceProvider::class, $provider);
+
+    $calculation = app(QuotationEngine::class)->calculate(
+        new QuotationCalculationInput($request, [['service_id' => $service->id, 'quantity' => 1]]),
+    );
+
+    expect($provider->calls)->toHaveCount(1)
+        ->and($provider->calls[0][0])->toBe(-17.7)
+        ->and($provider->calls[0][1])->toBe(-63.1)
+        ->and($calculation->snapshot['branch']['id'])->toBe($branch->id)
+        ->and($calculation->snapshot['branch']['code'])->toBe($branch->code);
 });

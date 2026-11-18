@@ -11,6 +11,7 @@ use App\Exceptions\DistanceProviderException;
 use App\Exceptions\PricingException;
 use App\ModalityType;
 use App\Models\AdditionalCharge;
+use App\Models\Branch;
 use App\Models\Combo;
 use App\Models\ComboItem;
 use App\Models\CustomerAddress;
@@ -35,6 +36,7 @@ class QuotationEngine
         $calculatedAt = $input->calculatedAt ?? Date::now();
         $currency = (string) config('support.currency');
         $modality = $input->request->modality()->first();
+        $branch = $input->request->branch()->first();
 
         if (! $modality instanceof Modality) {
             throw new PricingException('La solicitud no tiene una modalidad válida.');
@@ -178,7 +180,7 @@ class QuotationEngine
         $homeVisitTotal = 0.0;
 
         if ($modality->code !== ModalityType::BRANCH->value) {
-            $resolvedDistance = $this->resolveDistance($input);
+            $resolvedDistance = $this->resolveDistance($input, $branch);
             $distanceKm = $resolvedDistance['distance'];
             $distanceSource = $resolvedDistance['source'];
             $maxDistance = $this->settings->float('transport.max_distance_km', (float) config('support.pricing.max_distance_km'));
@@ -238,6 +240,16 @@ class QuotationEngine
             snapshot: [
                 'input' => $input->toArray(),
                 'modality' => ['id' => $modality->id, 'code' => $modality->code, 'name' => $modality->name],
+                'branch' => $branch instanceof Branch
+                    ? [
+                        'id' => $branch->id,
+                        'code' => $branch->code,
+                        'name' => $branch->name,
+                        'address' => $branch->address,
+                        'latitude' => (float) $branch->latitude,
+                        'longitude' => (float) $branch->longitude,
+                    ]
+                    : null,
                 'combos' => $comboSnapshot,
                 'discounts' => [
                     'applied' => $discount->applied,
@@ -344,7 +356,7 @@ class QuotationEngine
     /**
      * @return array{distance: float, source: string|null}
      */
-    private function resolveDistance(QuotationCalculationInput $input): array
+    private function resolveDistance(QuotationCalculationInput $input, ?Branch $branch = null): array
     {
         if ($input->manualDistanceKm !== null) {
             return [
@@ -370,10 +382,19 @@ class QuotationEngine
             throw new PricingException('Se requiere una distancia manual autorizada o una dirección con coordenadas.');
         }
 
+        // The request branch is the origin when multi-branch data exists;
+        // the environment coordinates remain the single-branch fallback.
+        $originLatitude = $branch instanceof Branch
+            ? (float) $branch->latitude
+            : (float) config('support.pricing.branch_latitude');
+        $originLongitude = $branch instanceof Branch
+            ? (float) $branch->longitude
+            : (float) config('support.pricing.branch_longitude');
+
         try {
             $distance = $this->distanceProvider->distanceInKm(
-                (float) config('support.pricing.branch_latitude'),
-                (float) config('support.pricing.branch_longitude'),
+                $originLatitude,
+                $originLongitude,
                 (float) $address->latitude,
                 (float) $address->longitude,
             );

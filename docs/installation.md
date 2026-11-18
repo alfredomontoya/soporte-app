@@ -51,6 +51,16 @@ Levantar la aplicación:
 composer run dev
 ```
 
+### Wayfinder y assets
+
+Los archivos de `resources/js/actions` y `resources/js/routes` se generan automáticamente con el plugin de Vite. Si faltan (por ejemplo, al trabajar sin el servidor de desarrollo), regenérelos con:
+
+```bash
+php artisan wayfinder:generate --with-form
+```
+
+Para producción, compile los assets con `pnpm run build`.
+
 ## Configuración específica del entorno
 
 ### MySQL con límite de índice de 1000 bytes
@@ -89,7 +99,9 @@ No se necesitan tokens mientras los drivers sigan en modo simulador. Decisión c
 
 ```bash
 php artisan test --compact
+vendor/bin/phpstan analyse --no-progress
 pnpm run types:check
+pnpm run check
 vendor/bin/pint --dirty --format agent
 ```
 

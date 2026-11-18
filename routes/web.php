@@ -1,17 +1,38 @@
 <?php
 
+use App\Http\Controllers\Api\BranchController;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\ComboController;
 use App\Http\Controllers\Api\CouponController;
+use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\PricingSettingsController;
 use App\Http\Controllers\Api\PromotionController;
 use App\Http\Controllers\Api\QuotationController;
+use App\Http\Controllers\Api\TechnicianController;
+use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    Route::middleware('permission:manage users')->group(function (): void {
+        Route::inertia('admin/users', 'admin/users/index')->name('admin.users.index');
+    });
+
+    Route::middleware('permission:manage customers')->group(function (): void {
+        Route::inertia('admin/customers', 'admin/customers/index')->name('admin.customers.index');
+    });
+
+    Route::middleware('permission:manage technicians')->group(function (): void {
+        Route::inertia('admin/technicians', 'admin/technicians/index')->name('admin.technicians.index');
+    });
+
+    Route::middleware('permission:manage branches')->group(function (): void {
+        Route::inertia('admin/branches', 'admin/branches/index')->name('admin.branches.index');
+    });
 });
 
 Route::prefix('api')->middleware('auth')->group(function () {
@@ -63,6 +84,35 @@ Route::prefix('api')->middleware('auth')->group(function () {
         Route::post('combos', [ComboController::class, 'store'])->name('api.combos.store');
         Route::patch('combos/{combo}', [ComboController::class, 'update'])->name('api.combos.update');
         Route::delete('combos/{combo}', [ComboController::class, 'destroy'])->name('api.combos.destroy');
+    });
+
+    Route::middleware('permission:manage users')->group(function (): void {
+        Route::get('users', [UserController::class, 'index'])->name('api.users.index');
+        Route::post('users', [UserController::class, 'store'])->name('api.users.store');
+        Route::patch('users/{user}', [UserController::class, 'update'])->name('api.users.update');
+        Route::delete('users/{user}', [UserController::class, 'destroy'])->name('api.users.destroy');
+    });
+
+    Route::middleware('permission:manage customers')->group(function (): void {
+        Route::get('customers', [CustomerController::class, 'index'])->name('api.customers.index');
+        Route::post('customers', [CustomerController::class, 'store'])->name('api.customers.store');
+        Route::patch('customers/{customer}', [CustomerController::class, 'update'])->name('api.customers.update');
+        Route::delete('customers/{customer}', [CustomerController::class, 'destroy'])->name('api.customers.destroy');
+    });
+
+    Route::middleware('permission:manage technicians')->group(function (): void {
+        Route::get('technicians', [TechnicianController::class, 'index'])->name('api.technicians.index');
+        Route::post('technicians', [TechnicianController::class, 'store'])->name('api.technicians.store');
+        Route::patch('technicians/{technician}', [TechnicianController::class, 'update'])->name('api.technicians.update');
+        Route::delete('technicians/{technician}', [TechnicianController::class, 'destroy'])->name('api.technicians.destroy');
+    });
+
+    Route::get('branches', [BranchController::class, 'index'])->name('api.branches.index');
+
+    Route::middleware('permission:manage branches')->group(function (): void {
+        Route::post('branches', [BranchController::class, 'store'])->name('api.branches.store');
+        Route::patch('branches/{branch}', [BranchController::class, 'update'])->name('api.branches.update');
+        Route::delete('branches/{branch}', [BranchController::class, 'destroy'])->name('api.branches.destroy');
     });
 
     Route::get('quotations/{quotation}', [QuotationController::class, 'show'])->can('view', 'quotation')->name('api.quotations.show');

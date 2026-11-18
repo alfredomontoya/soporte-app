@@ -29,8 +29,8 @@ class CustomerAddress extends Model
     protected function casts(): array
     {
         return [
-            'latitude' => 'decimal:2',
-            'longitude' => 'decimal:2',
+            'latitude' => 'decimal:7',
+            'longitude' => 'decimal:7',
             'is_default' => 'boolean',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',

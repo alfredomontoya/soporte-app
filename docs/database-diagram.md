@@ -1,6 +1,6 @@
 # Diagrama entidad-relación
 
-Diagrama Mermaid de las relaciones de negocio de las fases 1 a 3. Las tablas de infraestructura de Laravel (sesiones, colas, caché, passkeys) se omiten para mantenerlo legible.
+Diagrama Mermaid de las relaciones de negocio de las fases 1 a 4. Las tablas de infraestructura de Laravel (sesiones, colas, caché, passkeys) se omiten para mantenerlo legible.
 
 ```mermaid
 erDiagram
@@ -15,6 +15,8 @@ erDiagram
     customers ||--o{ conversations : "participa"
     customers ||--o{ coupon_redemptions : "canea"
     customers ||--o{ payments : "paga"
+
+    branches ||--o{ service_requests : "origen"
 
     service_categories ||--o{ services : "contiene"
     service_categories ||--o{ technician_specialties : "especialidad"
@@ -61,10 +63,19 @@ erDiagram
         bigint user_id FK "nullable, unique"
         string name
     }
+    branches {
+        bigint id PK
+        string code UK
+        string name
+        decimal latitude
+        decimal longitude
+        boolean is_active
+    }
     service_requests {
         bigint id PK
         string code UK
         bigint customer_id FK
+        bigint branch_id FK "nullable"
         bigint channel_id FK
         bigint modality_id FK
         string status
@@ -107,4 +118,5 @@ erDiagram
 - `coupon_redemptions.coupon_id` + `customer_id` tienen índice compuesto para controlar `uses_per_customer`.
 - `quotations.coupon_id` y `quotations.manual_discount_authorized_by` son FK opcionales con `nullOnDelete`; el descuento manual conserva importe y motivo aunque se elimine el autorizador.
 - `quotations (service_request_id, version)` es único.
+- `service_requests.branch_id` es nullable para solicitudes históricas; las nuevas solicitudes usan la sucursal seleccionada como origen del transporte y la cotización congela sus datos en `calculation_snapshot.branch`.
 - `webhook_events (channel, external_id)` es único y `messages.external_id` es único cuando el canal externo lo provee.
