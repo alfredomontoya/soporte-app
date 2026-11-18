@@ -19,6 +19,7 @@ class Conversation extends Model
         'public_token',
         'customer_id',
         'channel_id',
+        'external_contact_id',
         'status',
         'bot_state',
         'priority',

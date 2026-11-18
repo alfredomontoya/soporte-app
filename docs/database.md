@@ -54,13 +54,13 @@ Motor: MySQL 8.4 (`utf8mb4` / `utf8mb4_unicode_ci`). Base local: `soporte_app`. 
 
 ### Conversaciones
 
-| Tabla                      | Propósito                                                                                            |
-| -------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `channels`                 | `web`, `whatsapp`, `messenger`.                                                                      |
-| `conversations`            | Estado actual, prioridad, agente asignado y timestamps de cierre.                                    |
-| `messages`                 | Mensajes con `sender_type`, `sender_id`, `external_id` único (idempotencia de webhooks) y `is_read`. |
-| `conversation_assignments` | Historial de asignaciones con `assigned_at`/`released_at`.                                           |
-| `webhook_events`           | Eventos externos con firma verificada, intentos y error. `unique(channel, external_id)`.             |
+| Tabla                      | Propósito                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `channels`                 | `web`, `whatsapp`, `messenger`.                                                                       |
+| `conversations`            | Estado actual, prioridad, agente asignado, `external_contact_id` (wa_id/PSID) y timestamps de cierre. |
+| `messages`                 | Mensajes con `sender_type`, `sender_id`, `external_id` único (idempotencia de webhooks) y `is_read`.  |
+| `conversation_assignments` | Historial de asignaciones con `assigned_at`/`released_at`.                                            |
+| `webhook_events`           | Eventos externos con firma verificada, intentos y error. `unique(channel, external_id)`.              |
 
 ### Solicitudes y ejecución
 
@@ -125,6 +125,7 @@ channels ─1..* conversations ─1..* messages
 - **Sucursal de origen congelada.** `service_requests.branch_id` define el origen del transporte; `quotations.calculation_snapshot.branch` guarda código, nombre, dirección y coordenadas usados, de modo que mover o desactivar la sucursal no altera una cotización emitida.
 - **Versiones de cotización.** Una misma solicitud puede tener varias versiones; la aceptación no reescribe la anterior.
 - **Clientes anónimos.** `customers.user_id` es nullable y único: un cliente de WhatsApp o web puede no tener cuenta.
+- **Identidad externa por canal.** `conversations.external_contact_id` guarda el `wa_id` de WhatsApp o el PSID de Messenger; la pareja `(channel_id, external_contact_id)` reutiliza la conversación abierta sin una tabla de identidades.
 - **Idempotencia de webhooks.** `messages.external_id` y `webhook_events.(channel, external_id)` evitan duplicar eventos reenviados.
 - **Sin tabla de estados de conversación.** `conversations.status` es la fuente de verdad; el historial se deriva de mensajes y asignaciones.
 - **Canje único por cotización.** `coupon_redemptions` relaciona cupón, cliente y cotización; el canje se ejecuta al aceptar y es idempotente.

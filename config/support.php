@@ -57,13 +57,17 @@ return [
             'driver' => env('WHATSAPP_DRIVER', 'simulator'),
             'token' => env('WHATSAPP_TOKEN'),
             'verify_token' => env('WHATSAPP_VERIFY_TOKEN'),
+            'app_secret' => env('WHATSAPP_APP_SECRET'),
             'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+            'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v21.0'),
         ],
         'messenger' => [
             'driver' => env('MESSENGER_DRIVER', 'simulator'),
             'token' => env('MESSENGER_TOKEN'),
             'verify_token' => env('MESSENGER_VERIFY_TOKEN'),
+            'app_secret' => env('MESSENGER_APP_SECRET'),
             'page_id' => env('MESSENGER_PAGE_ID'),
+            'graph_version' => env('MESSENGER_GRAPH_VERSION', 'v21.0'),
         ],
         'maps' => [
             'driver' => env('MAPS_DRIVER', 'simulator'),

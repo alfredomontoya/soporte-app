@@ -23,6 +23,8 @@ use App\Models\User;
 use App\Notifications\CustomerMessageReceived;
 use App\Notifications\HumanSupportRequested;
 use App\RequestStatus;
+use App\Services\Messaging\InboundMessageProcessor;
+use App\Services\Messaging\OutboundMessenger;
 use App\Services\Pricing\QuotationEngine;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -72,6 +74,7 @@ class ChatbotEngine
         private QuotationEngine $engine,
         private CreateServiceRequestAction $createRequest,
         private CreateQuotationAction $createQuotation,
+        private OutboundMessenger $outbound,
     ) {}
 
     /** Opens a new web conversation and sends the welcome menu. */
@@ -82,18 +85,31 @@ class ChatbotEngine
             ['name' => 'Web', 'is_active' => true],
         );
 
-        $customer = $this->resolveCustomer($user);
+        return $this->startOnChannel($channel, $this->resolveCustomer($user));
+    }
 
+    /**
+     * Opens a conversation on any channel. External contacts are identified by
+     * their provider id (WhatsApp wa_id or Messenger PSID) instead of a user.
+     */
+    public function startOnChannel(
+        Channel $channel,
+        Customer $customer,
+        ?string $externalContactId = null,
+    ): Conversation {
         $conversation = Conversation::query()->create([
             'public_token' => Str::random(48),
             'customer_id' => $customer->id,
             'channel_id' => $channel->id,
+            'external_contact_id' => $externalContactId,
             'status' => ConversationStatus::BOT->value,
             'priority' => 'normal',
             'bot_state' => [
                 'step' => self::STEP_CATEGORY,
                 'customer' => [
-                    'name' => $customer->name === 'Cliente web' ? null : $customer->name,
+                    'name' => in_array($customer->name, ['Cliente web', 'Cliente WhatsApp', 'Cliente Messenger'], true)
+                        ? null
+                        : $customer->name,
                     'phone' => $customer->phone,
                     'email' => $customer->email,
                 ],
@@ -122,6 +138,7 @@ class ChatbotEngine
         string $message,
         ?float $latitude = null,
         ?float $longitude = null,
+        ?string $externalMessageId = null,
     ): Conversation {
         $text = trim($message);
 
@@ -129,7 +146,14 @@ class ChatbotEngine
             return $conversation->refresh()->load('messages');
         }
 
-        $this->recordInbound($conversation, $text);
+        // Provider retries can reach the engine after the event was stored but
+        // before it was marked as processed; never duplicate the customer text.
+        if ($externalMessageId !== null
+            && Message::query()->where('external_id', $externalMessageId)->exists()) {
+            return $conversation->refresh()->load('messages');
+        }
+
+        $this->recordInbound($conversation, $text, $externalMessageId);
 
         if ($conversation->status !== ConversationStatus::BOT->value) {
             $this->notifyAssignee($conversation);
@@ -1079,15 +1103,43 @@ class ChatbotEngine
 
         $conversation->update(['last_message_at' => Date::now()]);
 
+        $this->outbound->send($conversation, $this->outboundBody($body, $options));
+
         return $message;
     }
 
-    private function recordInbound(Conversation $conversation, string $text): void
+    /**
+     * Text-only providers have no quick-reply buttons, so the labels are
+     * appended as a numbered list and inbound numeric replies are mapped back
+     * to their option values by {@see InboundMessageProcessor}.
+     *
+     * @param  array<int, array{value: string, label: string}>  $options
+     */
+    private function outboundBody(string $body, array $options): string
     {
+        if ($options === []) {
+            return $body;
+        }
+
+        $lines = [];
+
+        foreach ($options as $index => $option) {
+            $lines[] = ($index + 1).'. '.$option['label'];
+        }
+
+        return $body."\n\n".implode("\n", $lines);
+    }
+
+    private function recordInbound(
+        Conversation $conversation,
+        string $text,
+        ?string $externalMessageId = null,
+    ): void {
         $conversation->messages()->create([
             'sender_type' => 'customer',
             'sender_id' => $conversation->customer?->user_id,
             'body' => $text,
+            'external_id' => $externalMessageId,
             'is_read' => false,
             'sent_at' => Date::now(),
         ]);

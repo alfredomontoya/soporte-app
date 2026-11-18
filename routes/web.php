@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\ComboController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\CouponController;
 use App\Http\Controllers\Api\CustomerController;
+use App\Http\Controllers\Api\MessengerWebhookController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PricingSettingsController;
 use App\Http\Controllers\Api\PromotionController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Api\ServiceRequestController;
 use App\Http\Controllers\Api\TechnicianController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\VisitController;
+use App\Http\Controllers\Api\WhatsAppWebhookController;
 use App\Http\Controllers\DashboardController;
 use Illuminate\Support\Facades\Route;
 
@@ -28,6 +30,13 @@ Route::prefix('api/chat')->middleware('throttle:60,1')->group(function (): void 
     Route::get('{conversation:public_token}', [ChatbotController::class, 'show'])->name('api.chat.show');
     Route::post('{conversation:public_token}/messages', [ChatbotController::class, 'message'])->name('api.chat.messages');
     Route::post('{conversation:public_token}/human', [ChatbotController::class, 'human'])->name('api.chat.human');
+});
+
+Route::prefix('api/webhooks')->middleware('throttle:120,1')->group(function (): void {
+    Route::get('whatsapp', [WhatsAppWebhookController::class, 'verify'])->name('api.webhooks.whatsapp.verify');
+    Route::post('whatsapp', [WhatsAppWebhookController::class, 'receive'])->name('api.webhooks.whatsapp.receive');
+    Route::get('messenger', [MessengerWebhookController::class, 'verify'])->name('api.webhooks.messenger.verify');
+    Route::post('messenger', [MessengerWebhookController::class, 'receive'])->name('api.webhooks.messenger.receive');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Contracts\DistanceProvider;
 use App\Services\Distance\OsrmDistanceProvider;
 use App\Services\Distance\SimulatorDistanceProvider;
+use App\Services\Messaging\SimulatorChannelTransport;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Date;
@@ -25,6 +26,9 @@ class AppServiceProvider extends ServiceProvider
                 ? new OsrmDistanceProvider
                 : new SimulatorDistanceProvider;
         });
+
+        // One simulator instance keeps outbound messages observable in tests.
+        $this->app->singleton(SimulatorChannelTransport::class);
     }
 
     /**

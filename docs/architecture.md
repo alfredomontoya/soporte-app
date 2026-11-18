@@ -19,41 +19,43 @@ Se conserva la estructura estándar de Laravel en lugar de crear `app/Domain/**`
 
 ```text
 app/
-├── Enums (archivos sueltos en app/)   # Role, RequestStatus, QuotationStatus, ...
-├── Actions/Admin/                      # Altas y bajas de usuarios, clientes, técnicos y sucursales
-├── Actions/Catalog/                    # Altas y versiones de catálogo y tarifas
-├── Actions/Promotions/                 # Altas de promociones, combos y cupones
-├── Actions/Quotations/                 # Crear, revisar, cambiar estado y canjear
-├── Actions/ServiceRequests/            # Crear solicitudes y sincronizar ítems
-├── Contracts/                          # DistanceProvider
-├── Data/                               # DTOs de entrada/salida del motor y descuentos
-├── Exceptions/                         # PricingException, DistanceProviderException
-├── Http/Controllers/Api/               # Catálogo, tarifas, cotizaciones, promociones, bandeja y notificaciones (JSON)
+├── Enums (archivos sueltos en app/)   # Role, RequestStatus, QuotationStatus, ChannelType, ...
+├── Actions/Admin/                     # Altas y bajas de usuarios, clientes, técnicos y sucursales
+├── Actions/Catalog/                   # Altas y versiones de catálogo y tarifas
+├── Actions/Promotions/                # Altas de promociones, combos y cupones
+├── Actions/Quotations/                # Crear, revisar, cambiar estado y canjear
+├── Actions/ServiceRequests/           # Crear solicitudes y sincronizar ítems
+├── Contracts/                         # DistanceProvider, ChannelTransport
+├── Data/                              # DTOs de entrada/salida del motor y descuentos
+├── Exceptions/                        # PricingException, DistanceProviderException, ChannelTransportException
+├── Http/Controllers/Api/              # Catálogo, tarifas, cotizaciones, bandeja, notificaciones y webhooks
 ├── Http/Controllers/DashboardController.php # Indicadores por rol (Inertia)
-├── Http/Requests/                      # Validación y autorización por endpoint
-├── Http/Resources/                     # Serialización plana de respuestas
-├── Models/                             # 43 modelos Eloquent, uno por tabla de negocio
-├── Policies/                           # Autorización por recurso
-├── Providers/                          # AppServiceProvider (índice MySQL, JSON sin wrapper, driver de mapas)
-├── Services/Chatbot/                   # Motor conversacional determinista
-├── Services/Distance/                  # Simulador y OSRM
-├── Services/Pricing/                   # Motor de cotización, motor de descuentos, precios y parámetros
-└── Actions/Fortify/                    # Acciones de autenticación del starter kit
+├── Http/Requests/                     # Validación y autorización por endpoint
+├── Http/Resources/                    # Serialización plana de respuestas
+├── Models/                            # 43 modelos Eloquent, uno por tabla de negocio
+├── Policies/                          # Autorización por recurso
+├── Providers/                         # AppServiceProvider (índice MySQL, JSON sin wrapper, drivers)
+├── Services/Chatbot/                  # Motor conversacional determinista
+├── Services/Distance/                 # Simulador y OSRM
+├── Services/Messaging/                # Transports, procesamiento de webhooks y envío saliente
+├── Services/Pricing/                  # Motor de cotización, motor de descuentos, precios y parámetros
+└── Actions/Fortify/                   # Acciones de autenticación del starter kit
 
 config/
-├── permission.php                      # Spatie (guard 'web')
-└── support.php                         # Tarifas, integraciones y backups
+├── permission.php                     # Spatie (guard 'web')
+└── support.php                        # Tarifas, integraciones y backups
 
 database/
-├── migrations/                         # Esquema completo (26 migraciones)
-├── seeders/                            # Roles, catálogo, promociones, sucursales, respuestas rápidas y usuarios demo
-└── factories/                          # Factories para pruebas de dominio
+├── migrations/                        # Esquema completo (27 migraciones)
+├── seeders/                           # Roles, catálogo, promociones, sucursales, respuestas rápidas y usuarios demo
+└── factories/                         # Factories para pruebas de dominio
 
 docs/                                   # Esta documentación y el motor de cotizaciones
 resources/js/                           # Starter kit React/Inertia + páginas de administración
 tests/Feature/
 ├── Admin/                              # Usuarios, clientes, técnicos, sucursales y dashboard
 ├── Catalog/                            # API de catálogo y tarifas
+├── Channels/                           # Webhooks, idempotencia y transports de WhatsApp/Messenger
 ├── Chatbot/                            # Flujo guiado del chat web
 ├── Inbox/                              # Bandeja de atención humana y notificaciones
 ├── Pricing/                            # Distancias, motor de cotización y descuentos
@@ -71,8 +73,9 @@ tests/Feature/
 | Sucursales (4)               | `branches`                                                                                                                                                             |
 | Catálogo (2)                 | `service_categories`, `services`, `service_tasks`, `modalities`, `service_modalities`, `service_prices`, `diagnostic_prices`, `pricing_settings`, `additional_charges` |
 | Promociones (3)              | `promotions`, `promotion_services`, `promotion_modalities`, `combos`, `combo_items`, `combo_modalities`, `coupons`, `coupon_services`, `coupon_redemptions`            |
-| Conversaciones y chatbot (6) | `channels`, `conversations` (`public_token`, `bot_state`), `messages` (`metadata`), `conversation_assignments`, `webhook_events`                                       |
+| Conversaciones y chatbot (6) | `channels`, `conversations` (`public_token`, `bot_state`, `external_contact_id`), `messages` (`metadata`, `external_id`), `conversation_assignments`, `webhook_events` |
 | Atención humana (7)          | `quick_responses` y la tabla `notifications` del canal `database`                                                                                                      |
+| Canales externos (8)         | `conversations.external_contact_id`, `messages.external_id`, `webhook_events`                                                                                          |
 | Solicitudes (7)              | `service_requests` (incluye `branch_id`), `request_items`, `equipment`, `request_status_history`, `service_visits`                                                     |
 | Técnicos y agenda (8)        | `technicians`, `technician_specialties`, `technician_availability`                                                                                                     |
 | Cotizaciones (2/3/4)         | `quotations`, `quotation_items`, `quotation_approvals`                                                                                                                 |
@@ -81,7 +84,7 @@ tests/Feature/
 | Backups                      | `backup_records`, `backup_schedules`, `backup_logs`                                                                                                                    |
 | Auditoría                    | `audit_logs`                                                                                                                                                           |
 
-La tabla `coupon_redemptions` se crea en la migración de cotizaciones porque referencia a `quotations`. En Fase 3 se agregaron los pivotes `promotion_modalities`, `combo_modalities` y `coupon_services`, y las columnas de alcance y canje en `promotions`, `combos`, `coupons` y `quotations`.
+La tabla `coupon_redemptions` se crea en la migración de cotizaciones porque referencia a `quotations`. En Fase 3 se agregaron los pivotes `promotion_modalities`, `combo_modalities` y `coupon_services`, y las columnas de alcance y canje en `promotions`, `combos`, `coupons` y `quotations`. En Fase 8 se agregó `conversations.external_contact_id` con índice `(channel_id, external_contact_id)`.
 
 ## 4. Roles y permisos
 
@@ -110,7 +113,7 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 2. **Precios con versión temporal.** `service_prices` y `diagnostic_prices` tienen `valid_from`/`valid_to`. Cada `quotation_item` guarda `unit_price_snapshot`, de modo que una cotización aceptada nunca cambia si se actualiza una tarifa.
 3. **Cotizaciones versionadas.** `unique(service_request_id, version)` permite reemitir una cotización sin sobrescribir la anterior.
 4. **Plataformas en modo simulador.** WhatsApp, Messenger y mapas usan `driver = simulator` por defecto en `config/support.php`; no se requieren tokens para trabajar en local.
-5. **Integridad referencial deliberada.** `restrictOnDelete` en catálogo y clientes referencedos; `cascadeOnDelete` en hijos dependientes; `nullOnDelete` en auditoría e historial para conservar el registro.
+5. **Integridad referencial deliberada.** `restrictOnDelete` en catálogo y clientes referenciados; `cascadeOnDelete` en hijos dependientes; `nullOnDelete` en auditoría e historial para conservar el registro.
 6. **Límite de índice de MySQL local.** WAMP aplica un máximo de 1000 bytes; `Schema::defaultStringLength(100)` y nombres de índice cortos (`tech_availability_slot_unique`, `notification_pref_unique`) resuelven el problema sin cambiar el servidor.
 7. **Cuentas demo solo en local.** `DatabaseSeeder` ejecuta `DemoUsersSeeder` únicamente cuando `app()->isLocal()`, para no publicar contraseñas conocidas.
 8. **Importes calculados solo en backend.** Los endpoints de cálculo y emisión ignoran cualquier importe enviado por el cliente; el motor resuelve precios vigentes, distancias y parámetros desde la base de datos y `config/support.php`. Ver `docs/quotations.md`.
@@ -128,6 +131,7 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 20. **Administración sobre la API JSON existente.** Las páginas Inertia de Fase 4 no duplican la lógica del backend: consumen los endpoints `/api/*` con `useHttp` para mutaciones y `fetch` para lecturas, y la navegación lateral se construye con los roles/permisos compartidos desde `HandleInertiaRequests`. Los formularios muestran errores de validación del backend y las acciones destructivas piden confirmación.
 21. **Ciclo de vida explícito para solicitudes y visitas (implementado en Fase 5).** `ChangeServiceRequestStatusAction` concentra las transiciones (`approve`, `reject`, `needs_information`, `schedule`, `start`, `complete`, `deliver`, `cancel`), registra cada cambio en `request_status_history` y cierra visitas abiertas al cancelar o rechazar. `ScheduleVisitAction` valida técnico activo, disponibilidad por día/hora, solapamiento por franja y máximo diario antes de reservar o reprogramar; `ChangeVisitStatusAction` avanza la visita y sincroniza el estado de la solicitud. Los errores de flujo se exponen como `422` con un mensaje legible mediante `WorkflowException`.
 22. **Atención humana con polling y notificaciones de base de datos (implementado en Fase 7).** La bandeja se actualiza cada 15 segundos y la campana cada 30; no se agregaron Reverb ni Pusher. Las notificaciones usan el canal `database` de Laravel (`HumanSupportRequested`, `ConversationAssigned`, `CustomerMessageReceived`) y se exponen en `/notificaciones` y en el encabezado. La asignación se audita en `conversation_assignments` liberando la anterior, y las respuestas rápidas se desactivan en lugar de borrarse. Detalle en `docs/human-support.md`.
+23. **Canales externos con transports e idempotencia (implementado en Fase 8).** WhatsApp y Messenger comparten `ChatbotEngine`; el webhook solo identifica al contacto y entrega el texto. `ChannelTransport` abstrae el envío (`SimulatorChannelTransport`, `WhatsAppTransport`, `MessengerTransport`) y `ChannelTransportFactory` decide por driver. La identidad externa vive en `conversations.external_contact_id` (`wa_id` o PSID), sin tabla adicional. `WebhookEventStore` y `messages.external_id` evitan duplicados en reintentos. Las rutas están fuera de CSRF, validan `X-Hub-Signature-256` cuando hay `app_secret` y usan `throttle:120,1`. Detalle en `docs/channels.md`.
 
 ## 6. Mapeo de fases
 
@@ -138,13 +142,14 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 - **Fase 5 (implementada):** registro y ciclo de vida de solicitudes, aprobación/rechazo, cotización asociada, asignación manual de técnicos, agenda de visitas por día con filtros, reprogramación, cancelación, control de disponibilidad y conflictos, e historial de estados.
 - **Fase 6 (implementada):** chatbot web guiado sobre el catálogo y el motor de cotizaciones, con reanudación por token, transporte a domicilio, consulta de estado y atención humana. Detalle en `docs/chatbot-flow.md`.
 - **Fase 7 (implementada):** bandeja de atención humana con toma y asignación de conversaciones, mensajería desde el panel, devolución al bot, cierre, notificaciones con historial y respuestas rápidas. Detalle en `docs/human-support.md`.
-- Fases 8 en adelante: integraciones reales de WhatsApp/Messenger, pagos y backups.
+- **Fase 8 (implementada):** integración de WhatsApp Business Cloud y Messenger mediante webhooks verificados, idempotencia, transports simulados/reales y respuestas del bot y del agente por el canal externo. Detalle en `docs/channels.md`.
+- Fases 9 en adelante: backups, pruebas de carga y optimización.
 
 Las fases posteriores **no** están implementadas y requieren autorización explícita para iniciarse.
 
 ## 7. Verificación
 
-- `php artisan test --compact`: 183 pruebas, 798 aserciones (incluye administración, dashboard por rol, motor de descuentos, API de promociones, flujo del chatbot, solicitudes, agenda de visitas y bandeja de atención humana).
+- `php artisan test --compact`: 198 pruebas, 861 aserciones (incluye administración, dashboard por rol, motor de descuentos, API de promociones, flujo del chatbot, solicitudes, agenda de visitas, bandeja de atención humana y canales externos).
 - `vendor/bin/phpstan analyse --memory-limit=1G --no-progress`: 0 errores.
 - `vendor/bin/pint --dirty --format agent`, `pnpm run types:check`, `pnpm run check` y `pnpm run build`: sin errores.
-- Migraciones de Fase 3 (`2026_11_18_100000`, `..._100100`, `..._100200`), Fase 4 (`2026_11_18_124337`, `..._124338`), Fase 6 (`2026_11_18_130000`) y Fase 7 (`2026_11_18_180931`) aplicadas y seeders ejecutados en MySQL local.
+- Migraciones de Fase 3 (`2026_11_18_100000`, `..._100100`, `..._100200`), Fase 4 (`2026_11_18_124337`, `..._124338`), Fase 6 (`2026_11_18_130000`), Fase 7 (`2026_11_18_180931`) y Fase 8 (`2026_11_18_191643`) aplicadas y seeders ejecutados en MySQL local.

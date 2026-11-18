@@ -11,6 +11,7 @@ use App\Models\Conversation;
 use App\Models\User;
 use App\Notifications\ConversationAssigned;
 use App\Services\Chatbot\ChatbotEngine;
+use App\Services\Messaging\OutboundMessenger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -181,6 +182,7 @@ class ConversationController extends Controller
     public function message(
         StoreConversationMessageRequest $request,
         Conversation $conversation,
+        OutboundMessenger $outbound,
     ): JsonResponse {
         $this->authorize('respond', $conversation);
 
@@ -219,6 +221,8 @@ class ConversationController extends Controller
 
             $conversation->update(['last_message_at' => now()]);
         });
+
+        $outbound->send($conversation->loadMissing('channel'), $body);
 
         return (new ConversationResource($this->loadConversation($conversation)))->response();
     }
