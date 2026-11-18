@@ -18,7 +18,14 @@ return [
         'home_visit_charge' => env('HOME_VISIT_CHARGE', 30),
         'max_distance_km' => env('MAX_DISTANCE_KM', 100),
         'billable_trips' => env('BILLABLE_TRIPS', 2),
+        'pickup_return_included' => env('PICKUP_RETURN_INCLUDED', true),
         'quotation_validity_days' => env('QUOTATION_VALIDITY_DAYS', 15),
+        'branch_latitude' => env('BRANCH_LATITUDE', -17.7833),
+        'branch_longitude' => env('BRANCH_LONGITUDE', -63.1821),
+        // Taxes remain disabled until the fiscal regime is confirmed by the business.
+        'tax_rate' => env('TAX_RATE', 0),
+        'discount_percent' => env('DISCOUNT_PERCENT', 0),
+        'discount_fixed' => env('DISCOUNT_FIXED', 0),
     ],
 
     /*
@@ -45,6 +52,7 @@ return [
         'maps' => [
             'driver' => env('MAPS_DRIVER', 'simulator'),
             'osrm_url' => env('OSRM_URL', 'http://router.project-osrm.org'),
+            'simulated_distance_km' => env('MAPS_SIMULATED_DISTANCE_KM', 12),
         ],
     ],
 

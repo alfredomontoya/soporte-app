@@ -20,9 +20,19 @@ Se conserva la estructura estándar de Laravel en lugar de crear `app/Domain/**`
 ```text
 app/
 ├── Enums (archivos sueltos en app/)   # Role, RequestStatus, QuotationStatus, ...
-├── Models/                            # 40 modelos Eloquent, uno por tabla de negocio
-├── Policies/                          # Autorización por recurso
-├── Providers/                         # AppServiceProvider (límite de índice MySQL)
+├── Actions/Catalog/                    # Altas y versiones de catálogo y tarifas
+├── Actions/Quotations/                 # Crear, revisar y cambiar estado
+├── Contracts/                          # DistanceProvider
+├── Data/                               # DTOs de entrada/salida del motor
+├── Exceptions/                         # PricingException, DistanceProviderException
+├── Http/Controllers/Api/               # Catálogo, tarifas y cotizaciones (JSON)
+├── Http/Requests/                      # Validación y autorización por endpoint
+├── Http/Resources/                     # Serialización plana de respuestas
+├── Models/                             # 40 modelos Eloquent, uno por tabla de negocio
+├── Policies/                           # Autorización por recurso
+├── Providers/                          # AppServiceProvider (índice MySQL, JSON sin wrapper, driver de mapas)
+├── Services/Distance/                  # Simulador y OSRM
+├── Services/Pricing/                   # Motor, resolvedor de precios y parámetros
 └── Actions/Fortify/                    # Acciones de autenticación del starter kit
 
 config/
@@ -30,13 +40,17 @@ config/
 └── support.php                         # Tarifas, integraciones y backups
 
 database/
-├── migrations/                         # Esquema completo (20 migraciones)
+├── migrations/                         # Esquema completo (21 migraciones)
 ├── seeders/                            # Roles, catálogo y usuarios demo
 └── factories/                          # Factories para pruebas de dominio
 
-docs/                                   # Esta documentación
+docs/                                   # Esta documentación y el motor de cotizaciones
 resources/js/                           # Starter kit React/Inertia
-tests/Feature/                          # Seeders y policies
+tests/Feature/
+├── Catalog/                            # API de catálogo y tarifas
+├── Pricing/                            # Distancias y motor
+├── Quotations/                         # API de cotizaciones
+└── Policies/, Seeders/, Settings/, Auth/ ...
 ```
 
 ## 3. Módulos y tablas responsables
@@ -71,7 +85,7 @@ Roles definidos en `App\Role`: `admin`, `technician`, `customer`. `RolesAndPermi
 Las policies traducen esos permisos en decisiones por recurso:
 
 - `ServiceRequestPolicy`: administrador gestiona todo; técnico solo lo asignado; cliente solo lo propio.
-- `QuotationPolicy`: el cliente ve las suyas y no puede aprobar; nadie puede aprobar dos veces una cotización `accepted`.
+- `QuotationPolicy`: el cliente ve las suyas y no puede aprobar; administra el envío y la revisión; nadie puede aprobar dos veces una cotización `accepted` ni revisar una versión `accepted`/`superseded`.
 - `ConversationPolicy`: aplica el traspaso bot → humano y bloquea conversaciones `closed`.
 - `BackupRecordPolicy`: solo administrador, y solo restaura backups `completed`.
 
@@ -86,12 +100,23 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 5. **Integridad referencial deliberada.** `restrictOnDelete` en catálogo y clientes referencedos; `cascadeOnDelete` en hijos dependientes; `nullOnDelete` en auditoría e historial para conservar el registro.
 6. **Límite de índice de MySQL local.** WAMP aplica un máximo de 1000 bytes; `Schema::defaultStringLength(100)` y nombres de índice cortos (`tech_availability_slot_unique`, `notification_pref_unique`) resuelven el problema sin cambiar el servidor.
 7. **Cuentas demo solo en local.** `DatabaseSeeder` ejecuta `DemoUsersSeeder` únicamente cuando `app()->isLocal()`, para no publicar contraseñas conocidas.
+8. **Importes calculados solo en backend.** Los endpoints de cálculo y emisión ignoran cualquier importe enviado por el cliente; el motor resuelve precios vigentes, distancias y parámetros desde la base de datos y `config/support.php`. Ver `docs/quotations.md`.
+9. **Distancias de ruta, nunca línea recta.** `DistanceProvider` tiene un driver simulador por defecto y uno OSRM; la distancia manual solo se acepta con el permiso `configure integrations`.
+10. **Parámetros administrables con fallback.** `PricingSettings` lee de `pricing_settings` y, si no existe la clave, de configuración; convierte los strings de `.env` a booleanos con `filter_var` (`'false'` no es `true`).
+11. **JSON sin envoltorio.** `JsonResource::withoutWrapping()` mantiene las respuestas API planas para React.
 
 ## 6. Mapeo de fases
 
-- **Fase 1 (esta entrega):** módulos, relaciones, migraciones, modelos, roles, seeders y documentación.
-- Fase 2: catálogo, tarifas y motor de cotizaciones (tablas ya creadas; lógica pendiente).
-- Fase 3: promociones (tablas ya creadas; reglas pendientes).
+- **Fase 1 (completada):** módulos, relaciones, migraciones, modelos, roles, seeders y documentación.
+- **Fase 2 (implementada):** catálogo administrable, tarifas con vigencia, modalidades, transporte, motor centralizado de cotizaciones y API JSON. Detalle en `docs/quotations.md`.
+- Fase 3: promociones, combos, cupones y reglas de descuento (tablas creadas; lógica pendiente).
 - Fases 4 en adelante: UI, chatbot, solicitudes, agenda, notificaciones, pagos y backups.
 
 Las fases posteriores **no** están implementadas y requieren autorización explícita para iniciarse.
+
+## 7. Verificación
+
+- `php artisan test --compact`: 93 pruebas, 307 aserciones (incluye las 34 nuevas de Fase 2).
+- `vendor/bin/phpstan analyse --no-progress --error-format=table`: 0 errores.
+- `vendor/bin/pint --dirty --format agent` y `pnpm run types:check`: sin cambios pendientes/errores.
+- Migración `2026_11_17_210000_add_calculation_metadata_to_quotations` aplicada y catálogo demo sembrado en MySQL local.

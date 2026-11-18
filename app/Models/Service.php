@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Date;
 
 class Service extends Model
 {
@@ -65,5 +66,22 @@ class Service extends Model
     public function prices(): HasMany
     {
         return $this->hasMany(ServicePrice::class);
+    }
+
+    /** Price vigente hoy, resolved from the loaded prices relation. */
+    public function currentPrice(): ?ServicePrice
+    {
+        $now = Date::now();
+
+        return $this->prices
+            ->where('is_active', true)
+            ->where('currency', config('support.currency'))
+            ->filter(static function (ServicePrice $price) use ($now): bool {
+                return ($price->valid_from === null || $price->valid_from <= $now)
+                    && ($price->valid_to === null || $price->valid_to >= $now);
+            })
+            ->sortByDesc('valid_from')
+            ->sortByDesc('id')
+            ->first();
     }
 }

@@ -10,4 +10,5 @@ enum QuotationStatus: string
     case ACCEPTED = 'accepted';
     case REJECTED = 'rejected';
     case EXPIRED = 'expired';
+    case SUPERSEDED = 'superseded';
 }

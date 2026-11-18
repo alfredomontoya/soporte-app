@@ -30,7 +30,9 @@ class Quotation extends Model
         'valid_until',
         'accepted_at',
         'approved_by',
+        'created_by',
         'notes',
+        'calculation_snapshot',
     ];
 
     /** @return array<string, string> */
@@ -45,6 +47,7 @@ class Quotation extends Model
             'total' => 'decimal:2',
             'valid_until' => 'datetime',
             'accepted_at' => 'datetime',
+            'calculation_snapshot' => 'array',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];

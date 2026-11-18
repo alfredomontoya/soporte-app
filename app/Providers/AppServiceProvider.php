@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Contracts\DistanceProvider;
+use App\Services\Distance\OsrmDistanceProvider;
+use App\Services\Distance\SimulatorDistanceProvider;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -16,7 +20,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(DistanceProvider::class, static function (): DistanceProvider {
+            return config('support.integrations.maps.driver') === 'osrm'
+                ? new OsrmDistanceProvider
+                : new SimulatorDistanceProvider;
+        });
     }
 
     /**
@@ -27,6 +35,8 @@ class AppServiceProvider extends ServiceProvider
         // The local WAMP MySQL 8.4 instance uses a 1000-byte index limit.
         // 100 utf8mb4 characters keep two-column string indexes under that limit.
         Schema::defaultStringLength(100);
+
+        JsonResource::withoutWrapping();
 
         $this->configureDefaults();
     }
