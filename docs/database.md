@@ -131,8 +131,10 @@ channels ─1..* conversations ─1..* messages
 - **Canje único por cotización.** `coupon_redemptions` relaciona cupón, cliente y cotización; el canje se ejecuta al aceptar y es idempotente.
 - **Descuento manual trazable.** `quotations` guarda importe, motivo y autorizador (`manual_discount_authorized_by`), y `audit_logs` registra `manual_discount_applied` y `discounts_redeemed`.
 - **Auditoría durable.** Las FK de `audit_logs`, `request_status_history` y `backup_logs` usan `nullOnDelete` para no perder el registro aunque se elimine el actor.
+- **Respaldos con archivo y checksum.** `backup_records` guarda `disk`, `path`, tamaño y `checksum` SHA-256; solo los registros `completed` pueden restaurarse. El archivo se elimina si el dump falla y la retención borra archivo y registro dejando el rastro en `backup_logs`.
+- **Programación con próxima ejecución.** `backup_schedules` guarda `frequency`, `time`, `retention_days`, `is_active`, `last_run_at` y `next_run_at`; el planificador mantiene `next_run_at` sincronizado y lo limpia al desactivar la programación. `backup_records.backup_schedule_id` vincula cada respaldo automático con su programación para aplicar su retención.
 - **Nombres de índice cortos.** MySQL local limita identificadores y tamaño de índice; ver `docs/architecture.md`.
 
 ## 4. Enums
 
-`App\Role`, `ModalityType`, `ConversationStatus`, `RequestStatus`, `QuotationStatus`, `ChannelType`, `VisitStatus`, `DiscountType`, `DiscountScope`, `PaymentStatus`, `BackupStatus`. Todos son string-backed y sus valores coinciden con los guardados en las columnas `status`, `code`, `type`, etc.
+`App\Role`, `ModalityType`, `ConversationStatus`, `RequestStatus`, `QuotationStatus`, `ChannelType`, `VisitStatus`, `DiscountType`, `DiscountScope`, `PaymentStatus`, `BackupStatus`, `BackupFrequency`. Todos son string-backed y sus valores coinciden con los guardados en las columnas `status`, `code`, `type`, etc.

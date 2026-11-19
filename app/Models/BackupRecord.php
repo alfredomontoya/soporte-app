@@ -22,6 +22,7 @@ class BackupRecord extends Model
         'checksum',
         'status',
         'created_by',
+        'backup_schedule_id',
         'finished_at',
     ];
 
@@ -39,6 +40,12 @@ class BackupRecord extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** @return BelongsTo<BackupSchedule, $this> */
+    public function schedule(): BelongsTo
+    {
+        return $this->belongsTo(BackupSchedule::class, 'backup_schedule_id');
     }
 
     /** @return HasMany<BackupLog, $this> */

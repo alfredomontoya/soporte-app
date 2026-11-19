@@ -108,6 +108,66 @@ export type BranchRecord = {
     created_at: string;
 };
 
+export type BackupStatus = 'running' | 'completed' | 'failed';
+
+export type BackupFrequency = 'daily' | 'weekly' | 'monthly';
+
+export type BackupRecord = {
+    id: number;
+    filename: string;
+    disk: string;
+    size_bytes: number | null;
+    checksum: string | null;
+    status: BackupStatus;
+    created_by: number | null;
+    backup_schedule_id: number | null;
+    creator: { id: number; name: string } | null;
+    finished_at: string | null;
+    created_at: string;
+    can_restore: boolean;
+    download_url: string;
+};
+
+export type BackupScheduleRecord = {
+    id: number;
+    frequency: BackupFrequency;
+    frequency_label: string;
+    frequency_description: string | null;
+    time: string;
+    retention_days: number;
+    is_active: boolean;
+    last_run_at: string | null;
+    next_run_at: string | null;
+    created_at: string;
+};
+
+export type BackupLogRecord = {
+    id: number;
+    backup_record_id: number | null;
+    backup_schedule_id: number | null;
+    action: string;
+    action_label: string;
+    status: BackupStatus;
+    message: string | null;
+    executed_by: number | null;
+    executor: { id: number; name: string } | null;
+    record: { id: number; filename: string } | null;
+    schedule: { id: number; frequency: string; time: string } | null;
+    executed_at: string | null;
+    created_at: string;
+};
+
+export type BackupSummary = {
+    total: number;
+    completed: number;
+    failed: number;
+    running: number;
+    total_size_bytes: number;
+    retention_days: number;
+    last_backup_at: string | null;
+    next_scheduled_at: string | null;
+};
+
 export type RecentQuotation = {
     id: number;
     code: string;

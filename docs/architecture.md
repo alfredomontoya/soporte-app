@@ -25,9 +25,9 @@ app/
 ├── Actions/Promotions/                # Altas de promociones, combos y cupones
 ├── Actions/Quotations/                # Crear, revisar, cambiar estado y canjear
 ├── Actions/ServiceRequests/           # Crear solicitudes y sincronizar ítems
-├── Contracts/                         # DistanceProvider, ChannelTransport
+├── Contracts/                         # DistanceProvider, ChannelTransport, DatabaseDumper, DatabaseRestorer
 ├── Data/                              # DTOs de entrada/salida del motor y descuentos
-├── Exceptions/                        # PricingException, DistanceProviderException, ChannelTransportException
+├── Exceptions/                        # PricingException, DistanceProviderException, ChannelTransportException, BackupException
 ├── Http/Controllers/Api/              # Catálogo, tarifas, cotizaciones, bandeja, notificaciones y webhooks
 ├── Http/Controllers/DashboardController.php # Indicadores por rol (Inertia)
 ├── Http/Requests/                     # Validación y autorización por endpoint
@@ -35,6 +35,7 @@ app/
 ├── Models/                            # 43 modelos Eloquent, uno por tabla de negocio
 ├── Policies/                          # Autorización por recurso
 ├── Providers/                         # AppServiceProvider (índice MySQL, JSON sin wrapper, drivers)
+├── Services/Backup/                   # Dump MySQL, restauración, retención y programación
 ├── Services/Chatbot/                  # Motor conversacional determinista
 ├── Services/Distance/                 # Simulador y OSRM
 ├── Services/Messaging/                # Transports, procesamiento de webhooks y envío saliente
@@ -61,6 +62,7 @@ tests/Feature/
 ├── Pricing/                            # Distancias, motor de cotización y descuentos
 ├── Promotions/                         # API de promociones, combos y cupones
 ├── Quotations/                         # API de cotizaciones
+├── Backups/                            # Dump, restauración, retención, programación y API
 └── Policies/, Seeders/, Settings/, Auth/ ...
 ```
 
@@ -132,6 +134,7 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 21. **Ciclo de vida explícito para solicitudes y visitas (implementado en Fase 5).** `ChangeServiceRequestStatusAction` concentra las transiciones (`approve`, `reject`, `needs_information`, `schedule`, `start`, `complete`, `deliver`, `cancel`), registra cada cambio en `request_status_history` y cierra visitas abiertas al cancelar o rechazar. `ScheduleVisitAction` valida técnico activo, disponibilidad por día/hora, solapamiento por franja y máximo diario antes de reservar o reprogramar; `ChangeVisitStatusAction` avanza la visita y sincroniza el estado de la solicitud. Los errores de flujo se exponen como `422` con un mensaje legible mediante `WorkflowException`.
 22. **Atención humana con polling y notificaciones de base de datos (implementado en Fase 7).** La bandeja se actualiza cada 15 segundos y la campana cada 30; no se agregaron Reverb ni Pusher. Las notificaciones usan el canal `database` de Laravel (`HumanSupportRequested`, `ConversationAssigned`, `CustomerMessageReceived`) y se exponen en `/notificaciones` y en el encabezado. La asignación se audita en `conversation_assignments` liberando la anterior, y las respuestas rápidas se desactivan en lugar de borrarse. Detalle en `docs/human-support.md`.
 23. **Canales externos con transports e idempotencia (implementado en Fase 8).** WhatsApp y Messenger comparten `ChatbotEngine`; el webhook solo identifica al contacto y entrega el texto. `ChannelTransport` abstrae el envío (`SimulatorChannelTransport`, `WhatsAppTransport`, `MessengerTransport`) y `ChannelTransportFactory` decide por driver. La identidad externa vive en `conversations.external_contact_id` (`wa_id` o PSID), sin tabla adicional. `WebhookEventStore` y `messages.external_id` evitan duplicados en reintentos. Las rutas están fuera de CSRF, validan `X-Hub-Signature-256` cuando hay `app_secret` y usan `throttle:120,1`. Detalle en `docs/channels.md`.
+24. **Respaldos administrados con binarios nativos (implementado en Fase 9).** `DatabaseDumper` y `DatabaseRestorer` abstraen `mysqldump`/`mysql`; `BackupManager` crea el registro antes del dump, guarda tamaño y checksum SHA-256, registra cada operación en `backup_logs` y elimina el archivo si el dump falla. Solo los respaldos `completed` se restauran y la integridad se verifica antes de reemplazar la base. `BackupSchedulePlanner` calcula `next_run_at` para frecuencias diaria, semanal (lunes) y mensual (día 1); `backups:run` se ejecuta cada minuto y `backups:prune` diariamente aplicando la retención de cada programación. En Windows las rutas absolutas se configuran en `config/support.php` y la contraseña viaja por `MYSQL_PWD`, nunca en la línea de comandos. Detalle en `docs/backups.md`.
 
 ## 6. Mapeo de fases
 
@@ -143,13 +146,14 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 - **Fase 6 (implementada):** chatbot web guiado sobre el catálogo y el motor de cotizaciones, con reanudación por token, transporte a domicilio, consulta de estado y atención humana. Detalle en `docs/chatbot-flow.md`.
 - **Fase 7 (implementada):** bandeja de atención humana con toma y asignación de conversaciones, mensajería desde el panel, devolución al bot, cierre, notificaciones con historial y respuestas rápidas. Detalle en `docs/human-support.md`.
 - **Fase 8 (implementada):** integración de WhatsApp Business Cloud y Messenger mediante webhooks verificados, idempotencia, transports simulados/reales y respuestas del bot y del agente por el canal externo. Detalle en `docs/channels.md`.
-- Fases 9 en adelante: backups, pruebas de carga y optimización.
+- **Fase 9 (implementada):** respaldos de base de datos con dump nativo, restauración controlada con verificación de checksum, programación diaria/semanal/mensual, retención automática, historial de operaciones y pantalla administrativa. Detalle en `docs/backups.md`.
+- Fase 10 en adelante: pruebas integrales, pruebas de carga y optimización.
 
 Las fases posteriores **no** están implementadas y requieren autorización explícita para iniciarse.
 
 ## 7. Verificación
 
-- `php artisan test --compact`: 198 pruebas, 861 aserciones (incluye administración, dashboard por rol, motor de descuentos, API de promociones, flujo del chatbot, solicitudes, agenda de visitas, bandeja de atención humana y canales externos).
+- `php artisan test --compact`: 227 pruebas, 991 aserciones (incluye administración, dashboard por rol, motor de descuentos, API de promociones, flujo del chatbot, solicitudes, agenda de visitas, bandeja de atención humana, canales externos y respaldos).
 - `vendor/bin/phpstan analyse --memory-limit=1G --no-progress`: 0 errores.
 - `vendor/bin/pint --dirty --format agent`, `pnpm run types:check`, `pnpm run check` y `pnpm run build`: sin errores.
-- Migraciones de Fase 3 (`2026_11_18_100000`, `..._100100`, `..._100200`), Fase 4 (`2026_11_18_124337`, `..._124338`), Fase 6 (`2026_11_18_130000`), Fase 7 (`2026_11_18_180931`) y Fase 8 (`2026_11_18_191643`) aplicadas y seeders ejecutados en MySQL local.
+- Migraciones de Fase 3 (`2026_11_18_100000`, `..._100100`, `..._100200`), Fase 4 (`2026_11_18_124337`, `..._124338`), Fase 6 (`2026_11_18_130000`), Fase 7 (`2026_11_18_180931`), Fase 8 (`2026_11_18_191643`) y Fase 9 (`2026_11_17_200900`) aplicadas y seeders ejecutados en MySQL local.

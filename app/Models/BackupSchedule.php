@@ -2,14 +2,14 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\Factory;
+use Database\Factories\BackupScheduleFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BackupSchedule extends Model
 {
-    /** @use HasFactory<Factory> */
+    /** @use HasFactory<BackupScheduleFactory> */
     use HasFactory;
 
     /** @var list<string> */

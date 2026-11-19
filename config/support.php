@@ -90,5 +90,6 @@ return [
         'disk' => env('BACKUP_DISK', 'local'),
         'directory' => env('BACKUP_DIRECTORY', 'backups'),
         'retention_days' => env('BACKUP_RETENTION_DAYS', 30),
+        'timeout' => env('BACKUP_TIMEOUT', 600),
     ],
 ];

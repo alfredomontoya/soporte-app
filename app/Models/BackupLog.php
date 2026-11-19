@@ -2,14 +2,14 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\Factory;
+use Database\Factories\BackupLogFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BackupLog extends Model
 {
-    /** @use HasFactory<Factory> */
+    /** @use HasFactory<BackupLogFactory> */
     use HasFactory;
 
     /** @var list<string> */

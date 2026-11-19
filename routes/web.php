@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\BackupController;
+use App\Http\Controllers\Api\BackupLogController;
+use App\Http\Controllers\Api\BackupScheduleController;
 use App\Http\Controllers\Api\BranchController;
 use App\Http\Controllers\Api\CatalogController;
 use App\Http\Controllers\Api\ChatbotController;
@@ -56,6 +59,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware('permission:manage branches')->group(function (): void {
         Route::inertia('admin/branches', 'admin/branches/index')->name('admin.branches.index');
+    });
+
+    Route::middleware('permission:manage backups')->group(function (): void {
+        Route::inertia('admin/backups', 'admin/backups/index')->name('admin.backups.index');
     });
 
     Route::middleware('permission:manage requests|view assigned requests|view own requests')->group(function (): void {
@@ -154,6 +161,23 @@ Route::prefix('api')->middleware('auth')->group(function () {
         Route::patch('branches/{branch}', [BranchController::class, 'update'])->name('api.branches.update');
         Route::delete('branches/{branch}', [BranchController::class, 'destroy'])->name('api.branches.destroy');
     });
+
+    Route::middleware('permission:manage backups')->group(function (): void {
+        Route::get('backups/summary', [BackupController::class, 'summary'])->name('api.backups.summary');
+        Route::get('backups/schedules', [BackupScheduleController::class, 'index'])->name('api.backups.schedules.index');
+        Route::post('backups/schedules', [BackupScheduleController::class, 'store'])->name('api.backups.schedules.store');
+        Route::patch('backups/schedules/{backupSchedule}', [BackupScheduleController::class, 'update'])->name('api.backups.schedules.update');
+        Route::delete('backups/schedules/{backupSchedule}', [BackupScheduleController::class, 'destroy'])->name('api.backups.schedules.destroy');
+        Route::get('backups/logs', [BackupLogController::class, 'index'])->name('api.backups.logs.index');
+        Route::get('backups', [BackupController::class, 'index'])->name('api.backups.index');
+        Route::post('backups', [BackupController::class, 'store'])->name('api.backups.store');
+        Route::get('backups/{backupRecord}/download', [BackupController::class, 'download'])->name('api.backups.download');
+        Route::delete('backups/{backupRecord}', [BackupController::class, 'destroy'])->name('api.backups.destroy');
+    });
+
+    Route::post('backups/{backupRecord}/restore', [BackupController::class, 'restore'])
+        ->middleware('permission:restore backups')
+        ->name('api.backups.restore');
 
     Route::get('requests', [ServiceRequestController::class, 'index'])->name('api.requests.index');
     Route::post('requests', [ServiceRequestController::class, 'store'])->name('api.requests.store');

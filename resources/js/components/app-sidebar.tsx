@@ -3,6 +3,7 @@ import {
     Building2,
     CalendarDays,
     ClipboardList,
+    DatabaseBackup,
     LayoutGrid,
     MessageSquare,
     UserRoundCheck,
@@ -25,6 +26,7 @@ import { dashboard } from '@/routes';
 import { index as agendaIndex } from '@/routes/agenda';
 import { index as inboxIndex } from '@/routes/inbox';
 import { index as branchesIndex } from '@/routes/admin/branches';
+import { index as backupsIndex } from '@/routes/admin/backups';
 import { index as customersIndex } from '@/routes/admin/customers';
 import { index as techniciansIndex } from '@/routes/admin/technicians';
 import { index as usersIndex } from '@/routes/admin/users';
@@ -107,6 +109,14 @@ export function AppSidebar() {
             title: 'Sucursales',
             href: branchesIndex(),
             icon: Building2,
+        });
+    }
+
+    if (can('manage backups')) {
+        administrationNavItems.push({
+            title: 'Respaldos',
+            href: backupsIndex(),
+            icon: DatabaseBackup,
         });
     }
 

@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Contracts\DatabaseDumper;
+use App\Contracts\DatabaseRestorer;
 use App\Contracts\DistanceProvider;
+use App\Services\Backup\MySqlDumper;
+use App\Services\Backup\MySqlRestorer;
 use App\Services\Distance\OsrmDistanceProvider;
 use App\Services\Distance\SimulatorDistanceProvider;
 use App\Services\Messaging\SimulatorChannelTransport;
@@ -29,6 +33,9 @@ class AppServiceProvider extends ServiceProvider
 
         // One simulator instance keeps outbound messages observable in tests.
         $this->app->singleton(SimulatorChannelTransport::class);
+
+        $this->app->bind(DatabaseDumper::class, MySqlDumper::class);
+        $this->app->bind(DatabaseRestorer::class, MySqlRestorer::class);
     }
 
     /**
