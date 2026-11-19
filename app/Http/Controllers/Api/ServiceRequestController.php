@@ -34,6 +34,20 @@ class ServiceRequestController extends Controller
         'statusHistory.changer',
     ];
 
+    /** The index resource still serializes items and status history, so those stay eager loaded. */
+    private const INDEX_RELATIONS = [
+        'customer',
+        'branch',
+        'channel',
+        'modality',
+        'address',
+        'items.service',
+        'items.combo',
+        'latestQuotation',
+        'visits.technician.user',
+        'statusHistory.changer',
+    ];
+
     public function index(Request $request): JsonResponse
     {
         $this->authorize('viewAny', ServiceRequest::class);
@@ -43,7 +57,7 @@ class ServiceRequestController extends Controller
         $status = trim((string) $request->input('status'));
 
         $requests = ServiceRequest::query()
-            ->with(self::RELATIONS)
+            ->with(self::INDEX_RELATIONS)
             ->when(! $user?->can('manage requests'), function ($query) use ($user): void {
                 if ($user?->technician !== null && $user->can('view assigned requests')) {
                     $query->whereHas('visits', function ($query) use ($user): void {

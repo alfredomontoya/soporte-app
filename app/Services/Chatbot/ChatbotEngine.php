@@ -580,6 +580,7 @@ class ChatbotEngine
         $code = Str::upper(trim($text));
         $request = ServiceRequest::query()
             ->where('code', $code)
+            ->where('customer_id', $conversation->customer_id)
             ->with(['modality', 'quotations'])
             ->first();
 

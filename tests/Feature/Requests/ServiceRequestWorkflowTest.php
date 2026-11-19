@@ -2,6 +2,7 @@
 
 use App\Models\Channel;
 use App\Models\Customer;
+use App\Models\CustomerAddress;
 use App\Models\Modality;
 use App\Models\Service;
 use App\Models\ServiceRequest;
@@ -131,4 +132,53 @@ test('an invalid transition is rejected with a validation error', function () {
         ->postJson(route('api.requests.status', $request), ['action' => 'complete'])
         ->assertUnprocessable()
         ->assertJsonPath('message', 'La solicitud no está en un estado compatible con esta acción.');
+});
+
+test('a customer cannot register a request for another customer or with a foreign address', function () {
+    $owner = User::factory()->create();
+    $owner->assignRole(Role::CUSTOMER->value);
+    $stranger = User::factory()->create();
+    $stranger->assignRole(Role::CUSTOMER->value);
+    $ownCustomer = Customer::factory()->for($owner, 'user')->create();
+    $foreignCustomer = Customer::factory()->for($stranger, 'user')->create();
+    $foreignAddress = CustomerAddress::query()->create([
+        'customer_id' => $foreignCustomer->id,
+        'address_line1' => 'Calle Ajena 12',
+        'latitude' => -17.8,
+        'longitude' => -63.2,
+    ]);
+    $service = Service::factory()->create();
+    $basePayload = [
+        'customer_id' => $ownCustomer->id,
+        'channel_id' => Channel::factory()->create()->id,
+        'modality_id' => Modality::factory()->create()->id,
+        'items' => [
+            ['service_id' => $service->id, 'quantity' => 1],
+        ],
+    ];
+
+    $this->actingAs($owner)
+        ->postJson(route('api.requests.store'), [
+            ...$basePayload,
+            'customer_id' => $foreignCustomer->id,
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($owner)
+        ->postJson(route('api.requests.store'), [
+            ...$basePayload,
+            'customer_address_id' => $foreignAddress->id,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'La dirección seleccionada no pertenece al cliente.');
+
+    $this->actingAs($owner)
+        ->postJson(route('api.requests.store'), [
+            ...$basePayload,
+            'distance_km' => 99,
+        ])
+        ->assertCreated();
+
+    expect(ServiceRequest::query()->count())->toBe(1)
+        ->and(ServiceRequest::query()->firstOrFail()->distance_km)->toBeNull();
 });

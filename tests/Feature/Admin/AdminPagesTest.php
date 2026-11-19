@@ -1,8 +1,13 @@
 <?php
 
 use App\Models\Branch;
+use App\Models\Customer;
+use App\Models\Quotation;
+use App\Models\ServiceRequest;
+use App\Models\ServiceVisit;
 use App\Models\Technician;
 use App\Models\User;
+use App\RequestStatus;
 use App\Role;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -74,6 +79,66 @@ test('the dashboard adapts its indicators to the authenticated role', function (
         ->assertInertia(fn (Assert $page) => $page
             ->component('dashboard')
             ->where('scope', 'technician'));
+});
+
+test('dashboard indicators reflect the persisted records for each role', function () {
+    $admin = adminPagesUser(Role::ADMIN);
+    $technicianUser = adminPagesUser(Role::TECHNICIAN);
+    $technician = Technician::factory()->create([
+        'user_id' => $technicianUser->id,
+        'is_active' => true,
+    ]);
+    $customerUser = adminPagesUser(Role::CUSTOMER);
+    $customer = Customer::factory()->for($customerUser, 'user')->create();
+
+    $openRequest = ServiceRequest::factory()->for($customer)->create([
+        'status' => RequestStatus::QUOTED->value,
+    ]);
+    ServiceRequest::factory()->for($customer)->create([
+        'status' => RequestStatus::COMPLETED->value,
+    ]);
+    Quotation::factory()->for($openRequest, 'request')->create([
+        'customer_id' => $customer->id,
+        'status' => 'draft',
+        'total' => 100,
+    ]);
+    Quotation::factory()->for($openRequest, 'request')->create([
+        'customer_id' => $customer->id,
+        'version' => 2,
+        'status' => 'accepted',
+        'total' => 250,
+    ]);
+    ServiceVisit::factory()->for($openRequest, 'request')->for($technician, 'technician')->create([
+        'status' => 'scheduled',
+    ]);
+    ServiceVisit::factory()->for($openRequest, 'request')->for($technician, 'technician')->create([
+        'status' => 'completed',
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('stats.open_requests', 1)
+            ->where('stats.pending_quotations', 1)
+            ->where('stats.accepted_total', fn ($total) => (float) $total === 250.0)
+            ->where('stats.scheduled_visits', 1));
+
+    $this->actingAs($technicianUser)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('scope', 'technician')
+            ->where('stats.scheduled_visits', 1)
+            ->where('stats.in_progress_visits', 0)
+            ->where('stats.completed_visits', 1));
+
+    $this->actingAs($customerUser)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('scope', 'customer')
+            ->where('stats.requests', 2)
+            ->where('stats.open_requests', 1)
+            ->where('stats.quotations', 2)
+            ->where('stats.pending_quotations', 1));
 });
 
 test('the shared auth props expose roles and permissions for navigation', function () {

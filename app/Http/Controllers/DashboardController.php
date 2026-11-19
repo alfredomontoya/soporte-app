@@ -43,35 +43,44 @@ class DashboardController extends Controller
             RequestStatus::AWAITING_APPROVAL->value,
         ];
 
+        $userStats = User::query()
+            ->selectRaw('COUNT(*) AS total, COALESCE(SUM(is_active = 1), 0) AS active')
+            ->first();
+        $quotationStats = Quotation::query()
+            ->selectRaw("
+                COALESCE(SUM(status IN ('draft', 'sent')), 0) AS pending,
+                COALESCE(SUM(CASE WHEN status = 'accepted' THEN total ELSE 0 END), 0) AS accepted_total
+            ")
+            ->first();
+        $requestsByStatus = ServiceRequest::query()
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->orderByDesc('total')
+            ->get()
+            ->map(static fn (ServiceRequest $row): array => [
+                'status' => $row->status,
+                'total' => (int) $row->getAttribute('total'),
+            ])
+            ->all();
+
         return [
             'scope' => 'admin',
             'stats' => [
-                'users' => User::query()->count(),
-                'active_users' => User::query()->where('is_active', true)->count(),
+                'users' => (int) $userStats?->getAttribute('total'),
+                'active_users' => (int) $userStats?->getAttribute('active'),
                 'customers' => Customer::query()->count(),
                 'technicians' => Technician::query()->where('is_active', true)->count(),
                 'branches' => Branch::query()->where('is_active', true)->count(),
-                'open_requests' => ServiceRequest::query()->whereIn('status', $openStatuses)->count(),
-                'pending_quotations' => Quotation::query()
-                    ->whereIn('status', ['draft', 'sent'])
-                    ->count(),
-                'accepted_total' => (float) Quotation::query()
-                    ->where('status', 'accepted')
+                'open_requests' => collect($requestsByStatus)
+                    ->whereIn('status', $openStatuses)
                     ->sum('total'),
+                'pending_quotations' => (int) $quotationStats?->getAttribute('pending'),
+                'accepted_total' => (float) $quotationStats?->getAttribute('accepted_total'),
                 'scheduled_visits' => ServiceVisit::query()
                     ->where('status', 'scheduled')
                     ->count(),
             ],
-            'requestsByStatus' => ServiceRequest::query()
-                ->selectRaw('status, count(*) as total')
-                ->groupBy('status')
-                ->orderByDesc('total')
-                ->get()
-                ->map(static fn (ServiceRequest $row): array => [
-                    'status' => $row->status,
-                    'total' => (int) $row->getAttribute('total'),
-                ])
-                ->all(),
+            'requestsByStatus' => $requestsByStatus,
             'recentQuotations' => $this->recentQuotations(),
         ];
     }
@@ -87,19 +96,20 @@ class DashboardController extends Controller
 
         if ($user->hasRole(Role::TECHNICIAN->value)) {
             $technician = $user->technician;
+            $visitStats = $technician?->visits()
+                ->selectRaw("
+                    COALESCE(SUM(status = 'scheduled'), 0) AS scheduled,
+                    COALESCE(SUM(status = 'in_progress'), 0) AS in_progress,
+                    COALESCE(SUM(status = 'completed'), 0) AS completed
+                ")
+                ->first();
 
             return [
                 'scope' => 'technician',
                 'stats' => [
-                    'scheduled_visits' => $technician === null
-                        ? 0
-                        : $technician->visits()->where('status', 'scheduled')->count(),
-                    'in_progress_visits' => $technician === null
-                        ? 0
-                        : $technician->visits()->where('status', 'in_progress')->count(),
-                    'completed_visits' => $technician === null
-                        ? 0
-                        : $technician->visits()->where('status', 'completed')->count(),
+                    'scheduled_visits' => (int) $visitStats?->getAttribute('scheduled'),
+                    'in_progress_visits' => (int) $visitStats?->getAttribute('in_progress'),
+                    'completed_visits' => (int) $visitStats?->getAttribute('completed'),
                 ],
                 'requestsByStatus' => [],
                 'recentQuotations' => [],
@@ -107,20 +117,20 @@ class DashboardController extends Controller
         }
 
         $customer = $user->customer;
+        $requestStats = $customer?->serviceRequests()
+            ->selectRaw("COUNT(*) AS total, COALESCE(SUM(status NOT IN ('completed', 'delivered', 'cancelled')), 0) AS open")
+            ->first();
+        $quotationStats = $customer?->quotations()
+            ->selectRaw("COUNT(*) AS total, COALESCE(SUM(status IN ('draft', 'sent')), 0) AS pending")
+            ->first();
 
         return [
             'scope' => 'customer',
             'stats' => [
-                'requests' => $customer === null ? 0 : $customer->serviceRequests()->count(),
-                'open_requests' => $customer === null
-                    ? 0
-                    : $customer->serviceRequests()
-                        ->whereNotIn('status', ['completed', 'delivered', 'cancelled'])
-                        ->count(),
-                'quotations' => $customer === null ? 0 : $customer->quotations()->count(),
-                'pending_quotations' => $customer === null
-                    ? 0
-                    : $customer->quotations()->whereIn('status', ['draft', 'sent'])->count(),
+                'requests' => (int) $requestStats?->getAttribute('total'),
+                'open_requests' => (int) $requestStats?->getAttribute('open'),
+                'quotations' => (int) $quotationStats?->getAttribute('total'),
+                'pending_quotations' => (int) $quotationStats?->getAttribute('pending'),
             ],
             'requestsByStatus' => [],
             'recentQuotations' => $customer === null

@@ -192,6 +192,21 @@ test('a guest can look up the status of a finished request', function () {
         ->and($body)->toContain('Cotizada');
 });
 
+test('a conversation cannot look up a request that belongs to another customer', function () {
+    [, $request] = chatCompleteBranchFlow();
+    $quotation = Quotation::query()->firstOrFail();
+
+    $otherConversation = chatStart();
+    chatSend($otherConversation['token'], 'menu:lookup');
+    $reply = chatSend($otherConversation['token'], $request->code);
+    $body = chatLast($reply)['body'];
+
+    expect($body)->not->toContain('Estado:')
+        ->and($body)->not->toContain($quotation->code)
+        ->and($body)->not->toContain((string) $quotation->total)
+        ->and($body)->toContain('No encontré');
+});
+
 test('authenticated customers are linked to their profile', function () {
     $user = User::factory()->create();
     $customer = Customer::factory()->for($user)->create();

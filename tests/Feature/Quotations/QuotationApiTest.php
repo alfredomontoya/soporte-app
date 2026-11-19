@@ -1,9 +1,12 @@
 <?php
 
 use App\Actions\Catalog\SetServicePriceAction;
+use App\Models\Coupon;
+use App\Models\CouponRedemption;
 use App\Models\Customer;
 use App\Models\Modality;
 use App\Models\Quotation;
+use App\Models\QuotationApproval;
 use App\Models\Service;
 use App\Models\ServicePrice;
 use App\Models\ServiceRequest;
@@ -189,4 +192,69 @@ test('an accepted quotation cannot be revised through the API', function () {
     $this->actingAs($admin)->postJson(route('api.quotations.accept', $quotation))->assertOk();
 
     $this->actingAs($admin)->postJson(route('api.quotations.revise', $quotation))->assertForbidden();
+});
+
+test('a customer cannot calculate or store a quotation for a foreign request', function () {
+    $owner = apiCustomer();
+    $stranger = apiCustomer();
+    $foreignRequest = apiQuotationRequest($owner);
+    $service = apiPricedService(100);
+
+    $this->actingAs($stranger)
+        ->postJson(route('api.quotations.calculate'), apiPayload($foreignRequest, $service))
+        ->assertForbidden();
+
+    $this->actingAs($stranger)
+        ->postJson(route('api.quotations.store'), apiPayload($foreignRequest, $service))
+        ->assertForbidden();
+
+    expect(Quotation::query()->count())->toBe(0);
+});
+
+test('an expired sent quotation cannot be accepted', function () {
+    $customer = apiCustomer();
+    $request = apiQuotationRequest($customer);
+    $quotation = Quotation::factory()->for($request, 'request')->create([
+        'status' => 'sent',
+        'customer_id' => $request->customer_id,
+        'valid_until' => now()->subMinute(),
+    ]);
+
+    $this->actingAs($customer)
+        ->postJson(route('api.quotations.accept', $quotation))
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'La cotización ha vencido y no puede aceptarse.');
+
+    expect($quotation->refresh()->status)->toBe('sent')
+        ->and($quotation->accepted_at)->toBeNull()
+        ->and($quotation->approved_by)->toBeNull()
+        ->and(QuotationApproval::query()->count())->toBe(0)
+        ->and(CouponRedemption::query()->count())->toBe(0);
+});
+
+test('the quotation index exposes only visible quotations with their coupon codes', function () {
+    $owner = apiCustomer();
+    $ownRequest = apiQuotationRequest($owner);
+    $foreignRequest = apiQuotationRequest(apiCustomer());
+    $coupon = Coupon::factory()->create();
+
+    $ownQuotation = Quotation::factory()->for($ownRequest, 'request')->create([
+        'customer_id' => $ownRequest->customer_id,
+        'coupon_id' => $coupon->id,
+        'status' => 'sent',
+    ]);
+    Quotation::factory()->for($foreignRequest, 'request')->create([
+        'customer_id' => $foreignRequest->customer_id,
+        'status' => 'sent',
+    ]);
+
+    $this->actingAs($owner)->getJson(route('api.quotations.index'))
+        ->assertOk()
+        ->assertJsonCount(1)
+        ->assertJsonPath('0.id', $ownQuotation->id)
+        ->assertJsonPath('0.coupon_code', $coupon->code);
+
+    $this->actingAs(apiAdmin())->getJson(route('api.quotations.index'))
+        ->assertOk()
+        ->assertJsonCount(2);
 });

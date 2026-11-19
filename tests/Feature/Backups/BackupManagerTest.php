@@ -218,3 +218,21 @@ test('abandoned running backups are marked as failed', function () {
 
     expect(BackupLog::query()->where('backup_record_id', $stale->id)->count())->toBe(1);
 });
+
+test('retention prunes more than one batch of expired backups', function () {
+    BackupRecord::factory()->count(210)->create([
+        'status' => BackupStatus::COMPLETED->value,
+        'created_at' => now()->subDays(60),
+    ]);
+    $recent = BackupRecord::factory()->create([
+        'status' => BackupStatus::COMPLETED->value,
+        'created_at' => now(),
+    ]);
+
+    $deleted = app(BackupManager::class)->prune(30);
+
+    expect($deleted)->toBe(210)
+        ->and(BackupRecord::query()->count())->toBe(1)
+        ->and(BackupRecord::query()->firstOrFail()->id)->toBe($recent->id)
+        ->and(BackupLog::query()->where('action', 'prune')->count())->toBe(210);
+});

@@ -61,6 +61,24 @@ test('any authenticated user can read branches but only administrators manage th
         ->assertForbidden();
 });
 
+test('inactive branches are visible only to administrators', function () {
+    $active = Branch::factory()->create();
+    $inactive = Branch::factory()->inactive()->create();
+    $customer = User::factory()->create();
+    $customer->assignRole(Role::CUSTOMER->value);
+
+    $this->actingAs($customer)
+        ->getJson(route('api.branches.index'))
+        ->assertOk()
+        ->assertJsonCount(1)
+        ->assertJsonPath('0.id', $active->id);
+
+    $this->actingAs(adminBranchesAdmin())
+        ->getJson(route('api.branches.index'))
+        ->assertOk()
+        ->assertJsonCount(2);
+});
+
 test('deleting a branch keeps it as an inactive record', function () {
     $branch = Branch::factory()->create();
 

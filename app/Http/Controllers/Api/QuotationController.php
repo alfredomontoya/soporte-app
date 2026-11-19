@@ -22,13 +22,19 @@ class QuotationController extends Controller
     public function index(): JsonResponse
     {
         $user = auth()->user();
+        $canApprove = $user?->can('approve quotations') ?? false;
+        $canViewOwn = ! $canApprove
+            && ($user?->can('respond quotations') || $user?->can('request quotations'));
+
         $quotations = Quotation::query()
-            ->with(['customer.user', 'items'])
+            ->with(['items', 'coupon:id,code'])
+            ->when($canViewOwn, fn ($query) => $query->whereHas(
+                'customer',
+                fn ($query) => $query->where('user_id', $user?->id),
+            ))
+            ->when(! $canApprove && ! $canViewOwn, fn ($query) => $query->whereRaw('1 = 0'))
             ->orderByDesc('id')
-            ->get()
-            ->filter(static fn (Quotation $quotation): bool => $user !== null
-                && Gate::forUser($user)->allows('view', $quotation))
-            ->values();
+            ->get();
 
         return QuotationResource::collection($quotations)->response();
     }

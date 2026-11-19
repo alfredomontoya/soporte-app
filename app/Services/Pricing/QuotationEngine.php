@@ -17,6 +17,7 @@ use App\Models\ComboItem;
 use App\Models\CustomerAddress;
 use App\Models\Modality;
 use App\Models\Service;
+use App\Models\ServicePrice;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -52,6 +53,7 @@ class QuotationEngine
             ->with('modalities')
             ->get()
             ->keyBy('id');
+        $prices = $this->priceResolver->servicePrices(array_values($services->all()), $calculatedAt);
 
         /** @var list<array{concept_type: string, reference_id: int|null, description: string, quantity: float, unit_price_snapshot: float, discount_amount: float, total: float}> $items */
         $items = [];
@@ -73,7 +75,12 @@ class QuotationEngine
                 throw new PricingException("El servicio {$service->name} no está disponible en la modalidad seleccionada.");
             }
 
-            $price = $this->priceResolver->servicePrice($service, $calculatedAt);
+            $price = $prices->get($service->id);
+
+            if (! $price instanceof ServicePrice) {
+                throw new PricingException("No hay precio vigente para el servicio {$service->name}.");
+            }
+
             $unitPrice = round((float) $price->price, 2);
             $total = round($unitPrice * $line['quantity'], 2);
             $itemIndex = count($items);

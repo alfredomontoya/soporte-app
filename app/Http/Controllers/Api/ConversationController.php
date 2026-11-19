@@ -277,23 +277,27 @@ class ConversationController extends Controller
                 });
             });
 
-        return [
-            'pending' => (clone $base)
-                ->where('status', ConversationStatus::HUMAN_REQUESTED->value)
-                ->whereNull('assigned_to')
-                ->count(),
-            'mine' => (clone $base)
-                ->where('assigned_to', $user?->id)
-                ->whereIn('status', [
+        $counts = (clone $base)
+            ->selectRaw(
+                'COALESCE(SUM(status = ? AND assigned_to IS NULL), 0) AS pending, '
+                .'COALESCE(SUM(assigned_to = ? AND status IN (?, ?)), 0) AS mine, '
+                .'COALESCE(SUM(EXISTS ('
+                .'SELECT 1 FROM messages m WHERE m.conversation_id = conversations.id '
+                .'AND m.sender_type = ? AND m.is_read = 0)), 0) AS unread',
+                [
+                    ConversationStatus::HUMAN_REQUESTED->value,
+                    $user?->id,
                     ConversationStatus::ASSIGNED->value,
                     ConversationStatus::IN_PROGRESS->value,
-                ])
-                ->count(),
-            'unread' => (clone $base)
-                ->whereHas('messages', function (Builder $query): void {
-                    $query->where('sender_type', 'customer')->where('is_read', false);
-                })
-                ->count(),
+                    'customer',
+                ],
+            )
+            ->first();
+
+        return [
+            'pending' => (int) $counts?->getAttribute('pending'),
+            'mine' => (int) $counts?->getAttribute('mine'),
+            'unread' => (int) $counts?->getAttribute('unread'),
         ];
     }
 

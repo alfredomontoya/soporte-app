@@ -147,13 +147,13 @@ No se usa un método `before()` con bypass de administrador: las reglas de estad
 - **Fase 7 (implementada):** bandeja de atención humana con toma y asignación de conversaciones, mensajería desde el panel, devolución al bot, cierre, notificaciones con historial y respuestas rápidas. Detalle en `docs/human-support.md`.
 - **Fase 8 (implementada):** integración de WhatsApp Business Cloud y Messenger mediante webhooks verificados, idempotencia, transports simulados/reales y respuestas del bot y del agente por el canal externo. Detalle en `docs/channels.md`.
 - **Fase 9 (implementada):** respaldos de base de datos con dump nativo, restauración controlada con verificación de checksum, programación diaria/semanal/mensual, retención automática, historial de operaciones y pantalla administrativa. Detalle en `docs/backups.md`.
-- Fase 10 en adelante: pruebas integrales, pruebas de carga y optimización.
+- **Fase 10 (implementada):** pruebas integrales de regresión y optimización de consultas: agregados condicionales en el dashboard, filtrado en SQL y cupones cargados en el listado de cotizaciones, resumen de bandeja en una sola consulta, resolución por lote de precios de servicio, poda de respaldos por lotes, índices compuestos y aislamiento del chatbot por cliente. El suite usa `withoutVite()` y bloquea peticiones HTTP no simuladas.
 
-Las fases posteriores **no** están implementadas y requieren autorización explícita para iniciarse.
+Las fases posteriores a la 10 **no** están implementadas y requieren autorización explícita para iniciarse. Las pruebas de carga con Pest Stressless quedan fuera del alcance porque requieren instalar `pestphp/pest-plugin-stressless`.
 
 ## 7. Verificación
 
-- `php artisan test --compact`: 227 pruebas, 991 aserciones (incluye administración, dashboard por rol, motor de descuentos, API de promociones, flujo del chatbot, solicitudes, agenda de visitas, bandeja de atención humana, canales externos y respaldos).
+- `php artisan test --compact`: 237 pruebas, 1099 aserciones (incluye administración, dashboard por rol, motor de descuentos, API de promociones, flujo del chatbot, solicitudes, agenda de visitas, bandeja de atención humana, canales externos, respaldos y regresiones de autorización Fase 10).
 - `vendor/bin/phpstan analyse --memory-limit=1G --no-progress`: 0 errores.
 - `vendor/bin/pint --dirty --format agent`, `pnpm run types:check`, `pnpm run check` y `pnpm run build`: sin errores.
-- Migraciones de Fase 3 (`2026_11_18_100000`, `..._100100`, `..._100200`), Fase 4 (`2026_11_18_124337`, `..._124338`), Fase 6 (`2026_11_18_130000`), Fase 7 (`2026_11_18_180931`), Fase 8 (`2026_11_18_191643`) y Fase 9 (`2026_11_17_200900`) aplicadas y seeders ejecutados en MySQL local.
+- Migraciones de Fase 3 (`2026_11_18_100000`, `..._100100`, `..._100200`), Fase 4 (`2026_11_18_124337`, `..._124338`), Fase 6 (`2026_11_18_130000`), Fase 7 (`2026_11_18_180931`), Fase 8 (`2026_11_18_191643`), Fase 9 (`2026_11_17_200900`) y Fase 10 (`2026_11_19_100000`) aplicadas y seeders ejecutados en MySQL local.

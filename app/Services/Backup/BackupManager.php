@@ -138,28 +138,33 @@ class BackupManager
         $override = $retentionDays !== null ? max(1, $retentionDays) : null;
         $defaultDays = max(1, (int) config('support.backup.retention_days', 30));
 
-        $records = BackupRecord::query()
-            ->with('schedule')
-            ->whereIn('status', [BackupStatus::COMPLETED->value, BackupStatus::FAILED->value])
-            ->get();
-
         $deleted = 0;
 
-        foreach ($records as $record) {
-            $days = $override ?? $this->retentionDaysFor($record, $defaultDays);
+        BackupRecord::query()
+            ->select(['id', 'filename', 'disk', 'path', 'created_at', 'backup_schedule_id'])
+            ->with('schedule:id,retention_days')
+            ->whereIn('status', [BackupStatus::COMPLETED->value, BackupStatus::FAILED->value])
+            ->when(
+                $override !== null,
+                fn ($query) => $query->where('created_at', '<', now()->subDays((int) $override)),
+            )
+            ->chunkById(200, function ($records) use (&$deleted, $defaultDays, $override): void {
+                foreach ($records as $record) {
+                    $days = $override ?? $this->retentionDaysFor($record, $defaultDays);
 
-            if ($record->created_at->gte(now()->subDays($days))) {
-                continue;
-            }
+                    if ($record->created_at->gte(now()->subDays($days))) {
+                        continue;
+                    }
 
-            Storage::disk($record->disk)->delete($record->path);
+                    Storage::disk($record->disk)->delete($record->path);
 
-            $log = $this->startLog($record, null, 'prune', "Respaldo {$record->filename} eliminado por retención de {$days} días.", null);
-            $this->finishLog($log, BackupStatus::COMPLETED, $log->message ?? '');
+                    $log = $this->startLog($record, null, 'prune', "Respaldo {$record->filename} eliminado por retención de {$days} días.", null);
+                    $this->finishLog($log, BackupStatus::COMPLETED, $log->message ?? '');
 
-            $record->delete();
-            $deleted++;
-        }
+                    $record->delete();
+                    $deleted++;
+                }
+            });
 
         return $deleted;
     }

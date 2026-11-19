@@ -28,7 +28,7 @@ class ChatbotController extends Controller
     {
         $conversation = $engine->start($request->user());
 
-        return (new ChatConversationResource($conversation->load('messages')))
+        return (new ChatConversationResource($conversation))
             ->response()
             ->setStatusCode(201);
     }
@@ -43,14 +43,14 @@ class ChatbotController extends Controller
         Conversation $conversation,
         ChatbotEngine $engine,
     ): ChatConversationResource {
-        $engine->handle(
+        $conversation = $engine->handle(
             $conversation,
             (string) $request->string('message'),
             $request->has('latitude') ? (float) $request->input('latitude') : null,
             $request->has('longitude') ? (float) $request->input('longitude') : null,
         );
 
-        return new ChatConversationResource($conversation->refresh()->load('messages'));
+        return new ChatConversationResource($conversation);
     }
 
     public function human(Conversation $conversation, ChatbotEngine $engine): ChatConversationResource

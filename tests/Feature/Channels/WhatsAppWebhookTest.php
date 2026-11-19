@@ -1,10 +1,14 @@
 <?php
 
 use App\ChannelType;
+use App\ConversationStatus;
 use App\Models\Conversation;
+use App\Models\User;
 use App\Models\WebhookEvent;
+use App\Role;
 use App\Services\Messaging\SimulatorChannelTransport;
 use Database\Seeders\CatalogSeeder;
+use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Testing\TestResponse;
 
 beforeEach(function (): void {
@@ -134,4 +138,31 @@ test('a second whatsapp message reuses the open conversation', function () {
 
     expect(Conversation::query()->count())->toBe(1)
         ->and(Conversation::query()->firstOrFail()->messages()->where('sender_type', 'customer')->count())->toBe(2);
+});
+
+test('a new inbound whatsapp message after closure starts a fresh conversation', function () {
+    $this->seed(RolesAndPermissionsSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole(Role::ADMIN->value);
+
+    whatsAppPost(whatsAppPayload('59170012345', '1', 'wamid.before-close'))
+        ->assertOk()
+        ->assertJsonPath('processed', 1);
+
+    $original = Conversation::query()->firstOrFail();
+
+    $this->actingAs($admin)
+        ->postJson(route('api.conversations.close', $original))
+        ->assertOk();
+
+    expect($original->refresh()->status)->toBe(ConversationStatus::CLOSED->value);
+
+    whatsAppPost(whatsAppPayload('59170012345', '1', 'wamid.after-close'))
+        ->assertOk()
+        ->assertJsonPath('processed', 1);
+
+    expect(Conversation::query()->count())->toBe(2)
+        ->and(Conversation::query()->where('status', ConversationStatus::BOT->value)->count())->toBe(1)
+        ->and(Conversation::query()->where('status', ConversationStatus::CLOSED->value)->count())->toBe(1)
+        ->and($original->refresh()->status)->toBe(ConversationStatus::CLOSED->value);
 });

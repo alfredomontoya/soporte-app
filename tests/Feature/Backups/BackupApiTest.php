@@ -256,3 +256,25 @@ test('an administrator can read the backup activity log', function () {
         ->assertJsonPath('data.0.action', 'restore')
         ->assertJsonPath('data.0.action_label', 'Restauración');
 });
+
+test('non administrators cannot download backups or read schedules and logs', function () {
+    $record = BackupRecord::factory()->create();
+    Storage::disk('local')->put($record->path, 'SELECT 1;');
+
+    $customer = User::factory()->create();
+    $customer->assignRole(Role::CUSTOMER->value);
+
+    foreach ([backupsApiTechnician(), $customer] as $user) {
+        $this->actingAs($user)
+            ->get(route('api.backups.download', $record))
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->getJson(route('api.backups.logs.index'))
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->getJson(route('api.backups.schedules.index'))
+            ->assertForbidden();
+    }
+});
