@@ -4,12 +4,12 @@ Aplicación de soporte técnico construida con Laravel 13 + Inertia 3 + React 19
 
 ## Stack
 
-| Capa | Tecnología |
-| --- | --- |
-| Backend | PHP 8.3, Laravel 13, Eloquent, Pest 4, Spatie Permission |
-| Frontend | React 19, Inertia.js 3, TypeScript, Tailwind CSS 4, shadcn/ui |
-| Build | Vite (vite-plus), pnpm, Wayfinder |
-| Base de datos | MySQL (local), SQLite `:memory:` en pruebas |
+| Capa          | Tecnología                                                      |
+| ------------- | --------------------------------------------------------------- |
+| Backend       | PHP 8.3, Laravel 13, Eloquent, Pest 4, Spatie Permission        |
+| Frontend      | React 19, Inertia.js 3, TypeScript, Tailwind CSS 4, shadcn/ui   |
+| Build         | Vite (vite-plus), pnpm, Wayfinder                               |
+| Base de datos | MySQL (local), SQLite `:memory:` en pruebas                     |
 | Autenticación | Laravel Fortify (registro, verificación, reset, 2FA y passkeys) |
 
 ## Funcionalidades
@@ -20,6 +20,7 @@ Aplicación de soporte técnico construida con Laravel 13 + Inertia 3 + React 19
 - Catálogo en `/servicios` con búsqueda, filtro por categoría, tarjetas de servicio, combos y promociones vigentes.
 - Precios base mostrados como **“desde”**; el importe final siempre lo calcula el backend.
 - Chatbot embebido en el catálogo y página dedicada en `/chat`, con precarga de servicio/categoría y traspaso a atención humana.
+- Asistente técnico opcional: modo explícito con guías curadas, respuestas Gemini Flash-Lite y sugerencias de servicios activos. Nunca calcula precios ni crea solicitudes.
 
 ### Operación interna
 
@@ -34,11 +35,11 @@ Aplicación de soporte técnico construida con Laravel 13 + Inertia 3 + React 19
 
 Los permisos se siembran con `RolesAndPermissionsSeeder` usando Spatie Permission:
 
-| Rol | Alcance principal |
-| --- | --- |
-| `admin` | Administración completa del sistema, aprobación de cotizaciones y respaldos. |
+| Rol          | Alcance principal                                                                                                |
+| ------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `admin`      | Administración completa del sistema, aprobación de cotizaciones y respaldos.                                     |
 | `technician` | Ver agenda y asignaciones, registrar diagnósticos/observaciones/materiales y responder conversaciones asignadas. |
-| `customer` | Autoservicio: catálogo, precios, solicitudes, cotizaciones, historial y chat. |
+| `customer`   | Autoservicio: catálogo, precios, solicitudes, cotizaciones, historial y chat.                                    |
 
 El acceso a rutas y endpoints sensibles se controla con middleware `permission:*`, policies y el middleware `EnsureUserIsActive`.
 
@@ -68,28 +69,28 @@ composer dev
 
 El seeder de usuarios demo **solo se ejecuta cuando `APP_ENV=local`**:
 
-| Correo | Contraseña | Rol |
-| --- | --- | --- |
-| `admin@example.com` | `password` | Administrador |
-| `technician@example.com` | `password` | Técnico |
-| `customer@example.com` | `password` | Cliente |
+| Correo                   | Contraseña | Rol           |
+| ------------------------ | ---------- | ------------- |
+| `admin@example.com`      | `password` | Administrador |
+| `technician@example.com` | `password` | Técnico       |
+| `customer@example.com`   | `password` | Cliente       |
 
 > No uses estas credenciales en producción.
 
 ## Comandos útiles
 
-| Comando | Descripción |
-| --- | --- |
-| `composer dev` | Entorno de desarrollo Laravel + Vite + cola + logs. |
-| `pnpm dev` | Servidor de Vite para el frontend. |
-| `pnpm run build` | Build de producción de assets. |
-| `php artisan test --compact` | Suite completa de Pest. |
-| `composer test` | Pint + PHPStan + pruebas. |
-| `composer ci:check` | Chequeo de estilo TS, tipos y suite completa (lo que corre CI). |
-| `pnpm run check` / `pnpm run types:check` | Formato/lint y tipos de TypeScript. |
-| `vendor/bin/pint --dirty --format agent` | Formateo de archivos PHP modificados. |
-| `php artisan wayfinder:generate --with-form` | Regenera actions y routes tipados para el frontend. |
-| `php artisan backups:run` / `php artisan backups:prune` | Ejecución y limpieza manual de respaldos. |
+| Comando                                                 | Descripción                                                     |
+| ------------------------------------------------------- | --------------------------------------------------------------- |
+| `composer dev`                                          | Entorno de desarrollo Laravel + Vite + cola + logs.             |
+| `pnpm dev`                                              | Servidor de Vite para el frontend.                              |
+| `pnpm run build`                                        | Build de producción de assets.                                  |
+| `php artisan test --compact`                            | Suite completa de Pest.                                         |
+| `composer test`                                         | Pint + PHPStan + pruebas.                                       |
+| `composer ci:check`                                     | Chequeo de estilo TS, tipos y suite completa (lo que corre CI). |
+| `pnpm run check` / `pnpm run types:check`               | Formato/lint y tipos de TypeScript.                             |
+| `vendor/bin/pint --dirty --format agent`                | Formateo de archivos PHP modificados.                           |
+| `php artisan wayfinder:generate --with-form`            | Regenera actions y routes tipados para el frontend.             |
+| `php artisan backups:run` / `php artisan backups:prune` | Ejecución y limpieza manual de respaldos.                       |
 
 Para que los respaldos programados funcionen, agrega el cron estándar de Laravel:
 
@@ -105,6 +106,7 @@ Las variables principales están en `.env.example`:
 - **Integraciones**: `WHATSAPP_DRIVER`, `MESSENGER_DRIVER` y `MAPS_DRIVER` en `simulator` permiten operar sin credenciales. Para producción se configuran tokens, verify tokens, app secrets y IDs.
 - **Respaldos**: rutas absolutas a `mysqldump`/`mysql` (`BACKUP_MYSQLDUMP_PATH`, `BACKUP_MYSQL_PATH`), disco, directorio, retención y timeout.
 - **Carrusel**: `config/support.php` mapea los slugs de los servicios destacados con los SVG locales en `public/images/services/`. Un servicio puede overriding con su propio `image_path`.
+- **Asistente técnico**: `AI_SUPPORT_ENABLED`, `AI_SUPPORT_DRIVER=null|gemini`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `AI_SUPPORT_TIMEOUT`, `AI_SUPPORT_MAX_QUESTION_CHARS` y `AI_SUPPORT_MAX_PER_CONVERSATION`. El driver `null` responde solo con las guías locales, sin llamadas externas; las guías, el prompt y el filtro de dominio viven en `config/support.php`.
 
 ### Reglas de negocio importantes
 
@@ -135,13 +137,13 @@ tests/Feature/        Pruebas de endpoints, policies, motores, integraciones y U
 
 ## Rutas públicas
 
-| Ruta | Descripción |
-| --- | --- |
-| `/` | Portada con carrusel de servicios top. |
-| `/servicios` | Catálogo con buscador, categorías, combos, promociones y chat. |
-| `/chat` | Conversación con el asistente. |
-| `/api/chat/*` | Inicio, consulta, mensajes y solicitud de humano (throttle 60/min). |
-| `/api/webhooks/*` | Webhooks de WhatsApp y Messenger (throttle 120/min, sin CSRF). |
+| Ruta              | Descripción                                                         |
+| ----------------- | ------------------------------------------------------------------- |
+| `/`               | Portada con carrusel de servicios top.                              |
+| `/servicios`      | Catálogo con buscador, categorías, combos, promociones y chat.      |
+| `/chat`           | Conversación con el asistente.                                      |
+| `/api/chat/*`     | Inicio, consulta, mensajes y solicitud de humano (throttle 60/min). |
+| `/api/webhooks/*` | Webhooks de WhatsApp y Messenger (throttle 120/min, sin CSRF).      |
 
 El resto de rutas requieren autenticación; muchas además revisan permisos específicos.
 

@@ -504,6 +504,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
     }
 
     const isAgent = message.sender === 'agent';
+    const isAi = message.kind === 'ai';
 
     return (
         <div className="flex items-start gap-2">
@@ -515,6 +516,11 @@ function MessageBubble({ message }: { message: ChatMessage }) {
                 )}
             </div>
             <div className="max-w-[85%] rounded-2xl rounded-tl-sm border bg-card px-4 py-2 text-sm whitespace-pre-line shadow-xs">
+                {isAi && (
+                    <Badge variant="secondary" className="mb-1">
+                        IA
+                    </Badge>
+                )}
                 {message.body}
             </div>
         </div>

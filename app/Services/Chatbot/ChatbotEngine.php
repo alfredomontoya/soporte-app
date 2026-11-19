@@ -5,6 +5,7 @@ namespace App\Services\Chatbot;
 use App\Actions\Quotations\CreateQuotationAction;
 use App\Actions\ServiceRequests\CreateServiceRequestAction;
 use App\ChannelType;
+use App\Contracts\AiSupportProvider;
 use App\ConversationStatus;
 use App\Data\QuotationCalculation;
 use App\Data\QuotationCalculationInput;
@@ -70,11 +71,16 @@ class ChatbotEngine
 
     private const STEP_HUMAN = 'human';
 
+    private const STEP_AI_ASSISTANT = 'ai_assistant';
+
     public function __construct(
         private QuotationEngine $engine,
         private CreateServiceRequestAction $createRequest,
         private CreateQuotationAction $createQuotation,
         private OutboundMessenger $outbound,
+        private AiSupportProvider $aiProvider,
+        private SupportGuard $supportGuard,
+        private SupportKnowledge $supportKnowledge,
     ) {}
 
     /** Opens a new web conversation and sends the welcome menu. */
@@ -182,6 +188,7 @@ class ChatbotEngine
                     $conversation,
                     'Tu conversación está en manos de un asesor. Te responderemos por este mismo chat.',
                 ),
+                self::STEP_AI_ASSISTANT => $this->handleAiAssistant($conversation, $text),
                 default => $this->restartFlow($conversation),
             };
         } catch (PricingException $exception) {
@@ -196,6 +203,12 @@ class ChatbotEngine
     {
         if ($this->isHumanOption($text)) {
             $this->requestHuman($conversation);
+
+            return;
+        }
+
+        if ($this->aiSupportEnabled() && $this->isOption($text, 'menu:ai')) {
+            $this->enterAiAssistant($conversation);
 
             return;
         }
@@ -560,6 +573,12 @@ class ChatbotEngine
             return;
         }
 
+        if ($this->aiSupportEnabled() && $this->isOption($text, 'menu:ai')) {
+            $this->enterAiAssistant($conversation);
+
+            return;
+        }
+
         if ($this->isOption($text, 'menu:new') || $this->isBackOption($text)) {
             $this->restartFlow($conversation);
 
@@ -613,6 +632,189 @@ class ChatbotEngine
         }
 
         $this->say($conversation, implode("\n", $lines), $this->lookupOptions(), 'lookup');
+    }
+
+    private function enterAiAssistant(Conversation $conversation): void
+    {
+        $this->updateState($conversation, [
+            'step' => self::STEP_AI_ASSISTANT,
+            'ai_services' => [],
+        ]);
+
+        $this->say(
+            $conversation,
+            "Modo asistente técnico activado. Escribe tu pregunta, por ejemplo: «¿Cómo configuro una impresora?».\nSolo respondo temas de soporte técnico.",
+            [
+                $this->option('menu:human', 'Hablar con un técnico'),
+                $this->option('menu:back', 'Volver al menú'),
+            ],
+            'ai',
+        );
+    }
+
+    /**
+     * Answers technical questions without touching requests, quotations or
+     * backend prices. Any other text is treated as a new question.
+     */
+    private function handleAiAssistant(Conversation $conversation, string $text): void
+    {
+        if ($this->isBackOption($text) || $this->isOption($text, 'ai:menu')) {
+            $this->restartFlow($conversation);
+
+            return;
+        }
+
+        if ($this->isHumanOption($text)) {
+            $this->requestHuman($conversation);
+
+            return;
+        }
+
+        if ($this->isOption($text, 'ai:services')) {
+            $this->presentAiServices($conversation);
+
+            return;
+        }
+
+        if ($this->isOption($text, 'ai:again')) {
+            $this->say($conversation, 'Escribe tu consulta técnica.', [], 'ai');
+
+            return;
+        }
+
+        $state = $this->state($conversation);
+        $asked = is_numeric($state['ai_questions'] ?? null) ? (int) $state['ai_questions'] : 0;
+        $limit = max(1, (int) config('support.ai_support.max_per_conversation', 10));
+
+        if ($asked >= $limit) {
+            $this->say(
+                $conversation,
+                'Alcanzaste el límite de consultas del asistente en esta conversación. Puedes hablar con un técnico o volver al menú.',
+                $this->aiFollowUpOptions([]),
+                'ai',
+            );
+
+            return;
+        }
+
+        $maxChars = max(1, (int) config('support.ai_support.max_question_chars', 500));
+
+        if (mb_strlen(trim($text)) > $maxChars) {
+            $this->say(
+                $conversation,
+                "Tu pregunta es muy larga. Resúmela en {$maxChars} caracteres o menos.",
+                $this->aiFollowUpOptions([]),
+                'ai',
+            );
+
+            return;
+        }
+
+        $question = $this->supportGuard->normalize($text);
+
+        if ($question === '' || ! $this->supportGuard->isSupported($question)) {
+            $this->say(
+                $conversation,
+                (string) config('support.ai_support.rejection_message'),
+                $this->aiFollowUpOptions([]),
+                'ai',
+            );
+
+            return;
+        }
+
+        $this->updateState($conversation, ['ai_questions' => $asked + 1]);
+
+        $article = $this->supportKnowledge->forQuestion($question);
+        $answer = $this->supportGuard->validate(
+            $this->aiProvider->answer($question, $this->supportKnowledge->context($article)),
+        );
+
+        if ($answer === null) {
+            $this->say(
+                $conversation,
+                "No pude completar la respuesta con el asistente. Mientras tanto, te dejo esta guía:\n{$this->supportKnowledge->curatedAnswer($article)}",
+                $this->aiFollowUpOptions([]),
+                'ai',
+            );
+
+            return;
+        }
+
+        $serviceIds = [];
+
+        foreach ($this->supportGuard->activeServices($answer->serviceSlugs) as $service) {
+            $serviceIds[] = (int) $service->id;
+        }
+
+        $this->updateState($conversation, ['ai_services' => $serviceIds]);
+
+        $this->say($conversation, $answer->body, $this->aiFollowUpOptions($serviceIds), 'ai');
+    }
+
+    /** Hands the suggested services to the normal, backend-priced flow. */
+    private function presentAiServices(Conversation $conversation): void
+    {
+        $state = $this->state($conversation);
+        $ids = is_array($state['ai_services'] ?? null) ? $state['ai_services'] : [];
+        $services = Service::query()
+            ->whereIn('id', $ids)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get();
+
+        if ($services->isEmpty()) {
+            $this->say(
+                $conversation,
+                'No tengo servicios relacionados para esta consulta.',
+                $this->aiFollowUpOptions([]),
+                'ai',
+            );
+
+            return;
+        }
+
+        $categoryId = (int) $services->first()->service_category_id;
+        $services = $services
+            ->filter(static fn (Service $service): bool => (int) $service->service_category_id === $categoryId)
+            ->values();
+
+        $this->updateState($conversation, [
+            'step' => self::STEP_SERVICE,
+            'category_id' => $categoryId,
+            'service_id' => null,
+            'ai_services' => [],
+        ]);
+
+        $options = $services
+            ->map(fn (Service $service): array => $this->option('service:'.$service->id, $service->name))
+            ->push($this->option('menu:back', 'Volver al menú'))
+            ->all();
+
+        $this->say($conversation, 'Estos servicios pueden ayudarte:', $options, 'services');
+    }
+
+    /**
+     * @param  list<int>  $serviceIds
+     * @return list<array{value: string, label: string}>
+     */
+    private function aiFollowUpOptions(array $serviceIds): array
+    {
+        $options = [$this->option('ai:again', 'Hacer otra pregunta')];
+
+        if ($serviceIds !== []) {
+            $options[] = $this->option('ai:services', 'Ver servicios relacionados');
+        }
+
+        $options[] = $this->option('menu:human', 'Hablar con un técnico');
+        $options[] = $this->option('menu:back', 'Volver al menú');
+
+        return $options;
+    }
+
+    private function aiSupportEnabled(): bool
+    {
+        return (bool) config('support.ai_support.enabled', true);
     }
 
     /** Builds the request, calculates the quote and asks for confirmation. */
@@ -853,6 +1055,8 @@ class ChatbotEngine
             'request_id' => null,
             'quote' => null,
             'customer' => is_array($state['customer'] ?? null) ? $state['customer'] : [],
+            'ai_questions' => is_numeric($state['ai_questions'] ?? null) ? (int) $state['ai_questions'] : 0,
+            'ai_services' => [],
         ]);
 
         $this->say(
@@ -1324,8 +1528,13 @@ class ChatbotEngine
             ))
             ->all();
 
+        $aiOption = $this->aiSupportEnabled()
+            ? [$this->option('menu:ai', 'Tengo una pregunta técnica (IA)')]
+            : [];
+
         return [
             ...$categories,
+            ...$aiOption,
             $this->option('menu:lookup', 'Consultar estado de mi solicitud'),
             $this->option('menu:human', 'Quiero hablar con un técnico'),
         ];
@@ -1336,8 +1545,13 @@ class ChatbotEngine
      */
     private function completedOptions(): array
     {
+        $aiOption = $this->aiSupportEnabled()
+            ? [$this->option('menu:ai', 'Tengo una pregunta técnica (IA)')]
+            : [];
+
         return [
             $this->option('menu:new', 'Nueva solicitud'),
+            ...$aiOption,
             $this->option('menu:lookup', 'Consultar estado'),
             $this->option('menu:human', 'Hablar con un técnico'),
         ];

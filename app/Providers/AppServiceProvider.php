@@ -2,11 +2,15 @@
 
 namespace App\Providers;
 
+use App\Contracts\AiSupportProvider;
 use App\Contracts\DatabaseDumper;
 use App\Contracts\DatabaseRestorer;
 use App\Contracts\DistanceProvider;
 use App\Services\Backup\MySqlDumper;
 use App\Services\Backup\MySqlRestorer;
+use App\Services\Chatbot\GeminiSupportProvider;
+use App\Services\Chatbot\NullSupportProvider;
+use App\Services\Chatbot\SupportKnowledge;
 use App\Services\Distance\OsrmDistanceProvider;
 use App\Services\Distance\SimulatorDistanceProvider;
 use App\Services\Messaging\SimulatorChannelTransport;
@@ -29,6 +33,12 @@ class AppServiceProvider extends ServiceProvider
             return config('support.integrations.maps.driver') === 'osrm'
                 ? new OsrmDistanceProvider
                 : new SimulatorDistanceProvider;
+        });
+
+        $this->app->bind(AiSupportProvider::class, static function (): AiSupportProvider {
+            return config('support.ai_support.driver') === 'gemini'
+                ? new GeminiSupportProvider
+                : new NullSupportProvider(new SupportKnowledge);
         });
 
         // One simulator instance keeps outbound messages observable in tests.
