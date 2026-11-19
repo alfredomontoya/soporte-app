@@ -16,6 +16,8 @@ void createInertiaApp({
                 return null;
             case name.startsWith('chat'):
                 return null;
+            case name.startsWith('services/'):
+                return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('settings/'):
@@ -34,7 +36,7 @@ void createInertiaApp({
         );
     },
     progress: {
-        color: '#4B5563',
+        color: '#22D3EE',
     },
 });
 
