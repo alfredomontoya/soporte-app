@@ -22,11 +22,14 @@ use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\VisitController;
 use App\Http\Controllers\Api\WhatsAppWebhookController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ServiceCatalogController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+Route::get('/', [ServiceCatalogController::class, 'welcome'])->name('home');
 
 Route::get('chat', [ChatbotController::class, 'page'])->name('chat');
+
+Route::get('servicios', [ServiceCatalogController::class, 'index'])->name('services.index');
 
 Route::prefix('api/chat')->middleware('throttle:60,1')->group(function (): void {
     Route::post('/', [ChatbotController::class, 'start'])->name('api.chat.start');

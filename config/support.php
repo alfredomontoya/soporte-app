@@ -12,6 +12,16 @@ return [
     'currency' => env('SUPPORT_CURRENCY', 'BOB'),
     'locale' => env('SUPPORT_LOCALE', 'es'),
 
+    /*
+     | Local artwork used by the public hero carousel. Services can still
+     | override these defaults through their own image_path column.
+     */
+    'hero_services' => [
+        'Mantenimiento de laptop' => '/images/services/laptop-maintenance.svg',
+        'Limpieza interna de PC' => '/images/services/pc-cleaning.svg',
+        'Configuracion de impresora' => '/images/services/printer-setup.svg',
+    ],
+
     'pricing' => [
         'rate_per_km' => env('TRANSPORT_RATE_PER_KM', 5),
         'minimum_transport' => env('TRANSPORT_MINIMUM', 20),
